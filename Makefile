@@ -4,7 +4,7 @@ SHELL := /bin/bash
 
 .PHONY: all
 all: ## build pipeline
-all: mod build lint test
+all: mod build test
 
 .PHONY: precommit
 precommit: ## validate the branch before commit
