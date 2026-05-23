@@ -548,6 +548,19 @@ func (b *Board) executeCreate() (tea.Model, tea.Cmd) {
 	}
 	b.cfg.NextID = freshCfg.NextID
 
+	// Defense-in-depth: scan existing task files to find the actual max ID.
+	// If NextID is stale (crash, manual edit, concurrent TUI create), bump it.
+	maxID, err := task.MaxIDFromFiles(b.cfg.TasksPath())
+	if err != nil {
+		b.err = fmt.Errorf("scanning task files: %w", err)
+		b.resetCreateState()
+		b.view = viewBoard
+		return b, nil
+	}
+	if maxID >= b.cfg.NextID {
+		b.cfg.NextID = maxID + 1
+	}
+
 	now := b.now()
 	id := b.cfg.NextID
 	t := &task.Task{
