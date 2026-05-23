@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -30,7 +30,7 @@ func TestBoard_ViewLoadingBeforeResize(t *testing.T) {
 
 	b := tui.NewBoard(cfg)
 	// Before any WindowSizeMsg, width=0 → "Loading..."
-	v := b.View()
+	v := b.View().Content
 	if v != viewLoading {
 		t.Errorf("View() = %q, want %q", v, viewLoading)
 	}
@@ -45,7 +45,7 @@ func TestBoard_WindowSizeMsg(t *testing.T) {
 		t.Error("expected nil cmd from WindowSizeMsg")
 	}
 	// Verify the view renders with new size (no panic).
-	v := m.(*tui.Board).View()
+	v := m.(*tui.Board).View().Content
 	if v == "" || v == viewLoading {
 		t.Error("expected valid view after resize")
 	}
@@ -72,7 +72,7 @@ func TestBoard_ErrMsg(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	m, _ := b.Update(tui.TickMsg{})
 	// Verify tick doesn't cause errors in view.
-	v := m.(*tui.Board).View()
+	v := m.(*tui.Board).View().Content
 	if v == "" {
 		t.Error("expected non-empty view after tick")
 	}
@@ -85,7 +85,7 @@ func TestBoard_NavigateToEmptyColumn(t *testing.T) {
 	// Default board: backlog has 2 tasks, todo has 0.
 	// Navigate right to "todo" (empty column).
 	b = sendKey(b, "l")
-	v := b.View()
+	v := b.View().Content
 	// Should not panic, should still render.
 	if v == "" || v == viewLoading {
 		t.Error("expected valid view on empty column")
@@ -100,7 +100,7 @@ func TestBoard_MoveFromEmptyColumn(t *testing.T) {
 	b = sendKey(b, "l")
 	// Try to start move — should be a no-op (no task selected).
 	b = sendKey(b, "m")
-	v := b.View()
+	v := b.View().Content
 	// Should still be in board view, no dialog.
 	if containsStr(v, "Move to") {
 		t.Error("expected no move dialog when no task selected")
@@ -114,7 +114,7 @@ func TestBoard_EnterFromEmptyColumn(t *testing.T) {
 	// Navigate to "todo" (empty column).
 	b = sendKey(b, "l")
 	b = sendSpecialKey(b, tea.KeyEnter)
-	v := b.View()
+	v := b.View().Content
 	// Should remain in board view (no detail view for nil task).
 	if v == "" || v == viewLoading {
 		t.Error("expected valid view after enter on empty column")
@@ -128,7 +128,7 @@ func TestBoard_DeleteFromEmptyColumn(t *testing.T) {
 	// Navigate to "todo" (empty column).
 	b = sendKey(b, "l")
 	b = sendKey(b, "d")
-	v := b.View()
+	v := b.View().Content
 	// Should not show delete confirm (no task selected).
 	if containsStr(v, "Delete") && containsStr(v, "y/N") {
 		t.Error("expected no delete dialog when no task selected")
@@ -141,14 +141,14 @@ func TestBoard_MoveSameStatusNoop(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	// Task A is in "backlog" (first column). Start move dialog.
 	b = sendKey(b, "m")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Move") {
 		t.Fatalf("expected move dialog, got:\n%s", v)
 	}
 	// Press enter to confirm move to current status (backlog → same status, first in list).
 	b = sendSpecialKey(b, tea.KeyEnter)
 	// Should return to board view silently.
-	v = b.View()
+	v = b.View().Content
 	if v == "" {
 		t.Error("expected non-empty view after same-status move")
 	}
@@ -167,7 +167,7 @@ func TestBoard_LowerPriorityAtLowest(t *testing.T) {
 
 	// Task D should be here. Lower priority.
 	b = sendKey(b, "-")
-	v := b.View()
+	v := b.View().Content
 	// Should show error about already at lowest priority.
 	if !containsStr(v, "lowest") {
 		t.Errorf("expected 'lowest' error in view, got:\n%s", v)
@@ -190,7 +190,7 @@ func TestBoard_RaisePriorityAtHighest(t *testing.T) {
 	b = sendKey(b, "+")
 	// Raise again — should be at highest.
 	b = sendKey(b, "+")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "highest") {
 		t.Errorf("expected 'highest' error in view, got:\n%s", v)
 	}
@@ -203,7 +203,7 @@ func TestBoard_RaisePriorityAtHighest(t *testing.T) {
 func TestBoard_HelpViewToggle(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "?")
-	v := b.View()
+	v := b.View().Content
 	// Help should show key bindings.
 	if !containsStr(v, "?") || !containsStr(v, "help") {
 		// At least some help text should be present.
@@ -214,7 +214,7 @@ func TestBoard_HelpViewToggle(t *testing.T) {
 
 	// Any key dismisses help.
 	b = sendKey(b, "x")
-	v = b.View()
+	v = b.View().Content
 	// Should return to board view with tasks.
 	if !containsStr(v, "Task A") {
 		t.Error("expected board view after dismissing help")
@@ -254,7 +254,7 @@ func TestBoard_LongTitleTruncation(t *testing.T) {
 	b.SetNow(testNow)
 	// Use very narrow terminal to force truncation (including small maxLen paths).
 	b.Update(tea.WindowSizeMsg{Width: 30, Height: 20})
-	v := b.View()
+	v := b.View().Content
 	// The long title should be truncated with "..." in the narrow view.
 	if containsStr(v, longTitle) {
 		t.Error("expected long title to be truncated")
@@ -294,7 +294,7 @@ func TestBoard_AgeStyleShortDuration(t *testing.T) {
 	// Set now to just 1 second after task update → very short duration.
 	b.SetNow(func() time.Time { return testRefTime.Add(time.Second) })
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	v := b.View()
+	v := b.View().Content
 	// Should render without panic. The "<1m" label should appear.
 	if !containsStr(v, "<1m") {
 		t.Errorf("expected '<1m' for very short duration, got:\n%s", v)
@@ -330,7 +330,7 @@ func TestBoard_DeleteAlreadyArchived(t *testing.T) {
 
 func TestBoard_ReloadMsgAddsTask(t *testing.T) {
 	b, cfg := setupTestBoard(t)
-	v1 := b.View()
+	v1 := b.View().Content
 
 	// Add a new task on disk.
 	tk := &task.Task{
@@ -348,7 +348,7 @@ func TestBoard_ReloadMsgAddsTask(t *testing.T) {
 	// Send ReloadMsg.
 	m, _ := b.Update(tui.ReloadMsg{})
 	b = m.(*tui.Board)
-	v2 := b.View()
+	v2 := b.View().Content
 
 	if v1 == v2 {
 		t.Error("expected view to change after reload with new task")
@@ -374,7 +374,7 @@ func TestBoard_DetailScrollClamp(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	// Enter detail view for Task A.
 	b = sendSpecialKey(b, tea.KeyEnter)
-	v := b.View()
+	v := b.View().Content
 	if v == viewLoading {
 		t.Fatal("expected detail view")
 	}
@@ -387,7 +387,7 @@ func TestBoard_DetailScrollClamp(t *testing.T) {
 	for range 25 {
 		b = sendKey(b, "k")
 	}
-	v = b.View()
+	v = b.View().Content
 	if len(v) == 0 {
 		t.Error("expected non-empty detail view after scrolling")
 	}
@@ -397,7 +397,7 @@ func TestBoard_DetailScrollClamp(t *testing.T) {
 
 func TestBoard_CtrlCQuits(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	_, cmd := b.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	_, cmd := b.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	// Should return quit command.
 	if cmd == nil {
 		t.Error("expected non-nil cmd (quit) from Ctrl+C")
@@ -410,14 +410,14 @@ func TestBoard_DeleteCancelWithN(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	// Start delete.
 	b = sendKey(b, "d")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Delete") {
 		t.Fatalf("expected delete confirmation, got:\n%s", v)
 	}
 
 	// Cancel with 'n'.
 	b = sendKey(b, "n")
-	v = b.View()
+	v = b.View().Content
 	// Should return to board with task still present.
 	if !containsStr(v, "Task A") {
 		t.Error("expected Task A still present after cancel")
@@ -429,7 +429,7 @@ func TestBoard_DeleteCancelWithN(t *testing.T) {
 func TestBoard_MoveDialogNavigation(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "m")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Move") {
 		t.Fatalf("expected move dialog, got:\n%s", v)
 	}
@@ -440,7 +440,7 @@ func TestBoard_MoveDialogNavigation(t *testing.T) {
 	b = sendKey(b, "k")
 	// Cancel with esc.
 	b = sendSpecialKey(b, tea.KeyEsc)
-	v = b.View()
+	v = b.View().Content
 	// Should be back in board view.
 	if !containsStr(v, "Task A") {
 		t.Error("expected board view after move cancel")

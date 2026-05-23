@@ -3,7 +3,7 @@ package cmd
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func newTestModel() selectModel {
@@ -18,18 +18,18 @@ func newTestModel() selectModel {
 }
 
 func sendTestKey(m selectModel, key string) selectModel {
-	result, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+	result, _ := m.Update(tea.KeyPressMsg{Code: rune(key[0]), Text: key})
 	return result.(selectModel)
 }
 
-func sendTestSpecialKey(m selectModel, keyType tea.KeyType) selectModel {
-	result, _ := m.Update(tea.KeyMsg{Type: keyType})
+func sendTestSpecialKey(m selectModel, msg tea.KeyPressMsg) selectModel {
+	result, _ := m.Update(msg)
 	return result.(selectModel)
 }
 
 func TestSelectModel_EnterConfirms(t *testing.T) {
 	m := newTestModel()
-	m = sendTestSpecialKey(m, tea.KeyEnter)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	if !m.done {
 		t.Error("expected done to be true after enter")
@@ -41,7 +41,7 @@ func TestSelectModel_EnterConfirms(t *testing.T) {
 
 func TestSelectModel_EscCancels(t *testing.T) {
 	m := newTestModel()
-	m = sendTestSpecialKey(m, tea.KeyEscape)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	if !m.done {
 		t.Error("expected done to be true after esc")
@@ -53,7 +53,7 @@ func TestSelectModel_EscCancels(t *testing.T) {
 
 func TestSelectModel_CtrlCCancels(t *testing.T) {
 	m := newTestModel()
-	m = sendTestSpecialKey(m, tea.KeyCtrlC)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 
 	if !m.done {
 		t.Error("expected done to be true after ctrl+c")
@@ -80,7 +80,7 @@ func TestSelectModel_CancelClearsSelections(t *testing.T) {
 
 	// Items A and C are pre-selected. After cancel, multiSelect should return nil.
 	// Simulate what multiSelect does: check canceled flag.
-	m = sendTestSpecialKey(m, tea.KeyEscape)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	if !m.canceled {
 		t.Fatal("expected canceled to be true")
@@ -143,7 +143,7 @@ func TestSelectModel_SpaceToggles(t *testing.T) {
 
 func TestSelectModel_DoneIgnoresInput(t *testing.T) {
 	m := newTestModel()
-	m = sendTestSpecialKey(m, tea.KeyEnter)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// After done, further input should be ignored.
 	before := m.cursor
@@ -155,7 +155,7 @@ func TestSelectModel_DoneIgnoresInput(t *testing.T) {
 
 func TestSelectModel_ViewShowsHelpWithEsc(t *testing.T) {
 	m := newTestModel()
-	view := m.View()
+	view := m.View().Content
 
 	if !containsSubstring(view, "esc cancel") {
 		t.Errorf("view should mention esc cancel, got:\n%s", view)
@@ -164,9 +164,9 @@ func TestSelectModel_ViewShowsHelpWithEsc(t *testing.T) {
 
 func TestSelectModel_ViewEmptyWhenDone(t *testing.T) {
 	m := newTestModel()
-	m = sendTestSpecialKey(m, tea.KeyEnter)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	if m.View() != "" {
+	if m.View().Content != "" {
 		t.Error("view should be empty when done")
 	}
 }

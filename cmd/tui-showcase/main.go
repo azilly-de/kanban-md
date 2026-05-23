@@ -12,9 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -22,9 +20,7 @@ import (
 )
 
 func main() {
-	// Force 256-color output regardless of terminal detection.
-	lipgloss.SetColorProfile(termenv.ANSI256)
-
+	// Bubble Tea v2 handles color profile detection automatically.
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)

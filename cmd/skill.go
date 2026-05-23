@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
@@ -528,7 +528,7 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.cursor > 0 {
 			m.cursor--
 		}
-	case " ":
+	case " ", "space":
 		m.items[m.cursor].selected = !m.items[m.cursor].selected
 	case "enter":
 		m.done = true
@@ -541,9 +541,9 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m selectModel) View() string {
+func (m selectModel) View() tea.View {
 	if m.done {
-		return ""
+		return tea.NewView("")
 	}
 
 	var b strings.Builder
@@ -572,8 +572,9 @@ func (m selectModel) View() string {
 	}
 
 	b.WriteString(selectDimStyle.Render("\n  ↑/↓ navigate • space toggle • enter confirm • esc cancel\n"))
-	return b.String()
+	return tea.NewView(b.String())
 }
+
 
 // relativePath returns a path relative to root, or the absolute path if it cannot be made relative.
 func relativePath(root, abs string) string {

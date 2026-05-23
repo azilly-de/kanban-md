@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/antopolskiy/kanban-md/internal/skill"
@@ -35,37 +35,37 @@ func TestSelectModel_ArrowKeyNavigation(t *testing.T) {
 	m := newTestModel()
 
 	// Arrow down.
-	m = sendTestSpecialKey(m, tea.KeyDown)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 1 {
 		t.Errorf("cursor after down = %d, want 1", m.cursor)
 	}
 
 	// Arrow down again.
-	m = sendTestSpecialKey(m, tea.KeyDown)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 2 {
 		t.Errorf("cursor after down = %d, want 2", m.cursor)
 	}
 
 	// Arrow down at bottom — stays.
-	m = sendTestSpecialKey(m, tea.KeyDown)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 2 {
 		t.Errorf("cursor at bottom after down = %d, want 2", m.cursor)
 	}
 
 	// Arrow up.
-	m = sendTestSpecialKey(m, tea.KeyUp)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 1 {
 		t.Errorf("cursor after up = %d, want 1", m.cursor)
 	}
 
 	// Arrow up again.
-	m = sendTestSpecialKey(m, tea.KeyUp)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Errorf("cursor after up = %d, want 0", m.cursor)
 	}
 
 	// Arrow up at top — stays.
-	m = sendTestSpecialKey(m, tea.KeyUp)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Errorf("cursor at top after up = %d, want 0", m.cursor)
 	}
@@ -99,7 +99,7 @@ func TestSelectModel_NonKeyMessage(t *testing.T) {
 
 func TestSelectModel_ViewCursorMarker(t *testing.T) {
 	m := newTestModel()
-	view := m.View()
+	view := m.View().Content
 
 	// The first item should have the cursor marker.
 	lines := strings.Split(view, "\n")
@@ -120,7 +120,7 @@ func TestSelectModel_ViewCursorMarker(t *testing.T) {
 
 func TestSelectModel_ViewShowsPrompt(t *testing.T) {
 	m := newTestModel()
-	view := m.View()
+	view := m.View().Content
 
 	if !strings.Contains(view, "Test prompt:") {
 		t.Errorf("view should contain prompt text, got:\n%s", view)
@@ -129,7 +129,7 @@ func TestSelectModel_ViewShowsPrompt(t *testing.T) {
 
 func TestSelectModel_ViewShowsItemLabels(t *testing.T) {
 	m := newTestModel()
-	view := m.View()
+	view := m.View().Content
 
 	for _, item := range m.items {
 		if !strings.Contains(view, item.label) {
@@ -140,7 +140,7 @@ func TestSelectModel_ViewShowsItemLabels(t *testing.T) {
 
 func TestSelectModel_ViewShowsDescriptions(t *testing.T) {
 	m := newTestModel()
-	view := m.View()
+	view := m.View().Content
 
 	for _, item := range m.items {
 		if !strings.Contains(view, item.description) {
@@ -152,7 +152,7 @@ func TestSelectModel_ViewShowsDescriptions(t *testing.T) {
 func TestSelectModel_ViewAfterCursorMove(t *testing.T) {
 	m := newTestModel()
 	m = sendTestKey(m, "j") // Move cursor to second item.
-	view := m.View()
+	view := m.View().Content
 
 	lines := strings.Split(view, "\n")
 	// Line 0 = prompt, line 1 = first item, line 2 = second item.
@@ -612,7 +612,7 @@ func TestSelectModel_SingleItem(t *testing.T) {
 	}
 
 	// View should show the item.
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Only") {
 		t.Errorf("view should contain 'Only', got:\n%s", view)
 	}
@@ -625,7 +625,7 @@ func TestSelectModel_EmptyItems(t *testing.T) {
 	}
 
 	// Should not panic.
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Empty:") {
 		t.Errorf("view should contain prompt, got:\n%s", view)
 	}
@@ -656,7 +656,7 @@ func TestSelectModel_ToggleAndConfirm(t *testing.T) {
 	}
 
 	// Confirm.
-	m = sendTestSpecialKey(m, tea.KeyEnter)
+	m = sendTestSpecialKey(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if !m.done {
 		t.Error("expected done after enter")
 	}

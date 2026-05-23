@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/task"
 )
@@ -14,7 +14,7 @@ func TestEdit_DialogOpensAndCloses(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	b = sendKey(b, "e")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Edit task #1") {
 		t.Fatalf("expected edit dialog, got:\n%s", v)
 	}
@@ -26,14 +26,14 @@ func TestEdit_DialogOpensAndCloses(t *testing.T) {
 	}
 
 	b = sendSpecialKey(b, tea.KeyEscape)
-	if containsStr(b.View(), "Edit task #1") {
+	if containsStr(b.View().Content, "Edit task #1") {
 		t.Error("expected board view after esc")
 	}
 }
 
 func TestEdit_StatusBarShowsEditHint(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	if !containsStr(b.View(), "e:edit") {
+	if !containsStr(b.View().Content, "e:edit") {
 		t.Fatal("expected edit hint in status bar")
 	}
 }
@@ -59,25 +59,25 @@ func TestEdit_PrefillsExistingFields(t *testing.T) {
 
 	b = sendKey(b, "r")
 	b = sendKey(b, "e")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Editable task") {
 		t.Fatal("expected prefilled title")
 	}
 
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Original body") {
 		t.Fatal("expected prefilled body")
 	}
 
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "> critical") {
 		t.Fatalf("expected critical priority selected, got:\n%s", v)
 	}
 
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "alpha,beta") {
 		t.Fatal("expected prefilled tags")
 	}

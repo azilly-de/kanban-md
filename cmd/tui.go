@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/antopolskiy/kanban-md/internal/clierr"
@@ -68,7 +68,7 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 
 	model := tui.NewBoard(cfg)
 	model.SetHideEmptyColumns(hideEmptyColumns)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := tea.NewProgram(model)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
