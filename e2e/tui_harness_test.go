@@ -28,8 +28,9 @@ const (
 )
 
 var (
-	ansiCSIRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
-	ansiOSCRe = regexp.MustCompile(`\x1b\][^\x07]*\x07`)
+	ansiCSIRe   = regexp.MustCompile(`\x1b\[[0-9;?=<>]*[ -/]*[@-~]`)
+	ansiOSCRe   = regexp.MustCompile(`\x1b\][^\x07]*\x07`)
+	ansiOtherRe = regexp.MustCompile(`\x1b[L-M]`) // RI (M), IL (L)
 )
 
 type tuiOutputBuffer struct {
@@ -234,6 +235,16 @@ func sanitizeTTYOutput(raw string) string {
 	raw = strings.ReplaceAll(raw, "\r", "")
 	raw = ansiCSIRe.ReplaceAllString(raw, "")
 	raw = ansiOSCRe.ReplaceAllString(raw, "")
+	raw = ansiOtherRe.ReplaceAllString(raw, "")
+	// Handle backspace by removing the preceding character (or bare backspace).
+	for strings.Contains(raw, "\b") {
+		idx := strings.IndexByte(raw, '\b')
+		if idx > 0 {
+			raw = raw[:idx-1] + raw[idx+1:]
+		} else {
+			raw = raw[1:]
+		}
+	}
 	return raw
 }
 

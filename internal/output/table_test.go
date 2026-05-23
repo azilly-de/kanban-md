@@ -5,8 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/date"
@@ -113,7 +112,6 @@ func TestTaskTableColumnAlignment(t *testing.T) {
 		tagStyle = oldTag
 		claimStyle = oldClaim
 	})
-	lipgloss.SetColorProfile(termenv.ANSI256)
 	headerStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("244"))
 	dimStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
 	statusStyles = map[string]lipgloss.Style{
@@ -191,7 +189,6 @@ func TestTaskTableColorsApplied(t *testing.T) {
 		tagStyle = oldTag
 		claimStyle = oldClaim
 	})
-	lipgloss.SetColorProfile(termenv.ANSI256)
 	headerStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("244"))
 	dimStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
 	statusStyles = map[string]lipgloss.Style{

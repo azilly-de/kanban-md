@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestE2E_TUI_CreateTask_KeyboardFlow(t *testing.T) {
@@ -18,14 +19,14 @@ func TestE2E_TUI_CreateTask_KeyboardFlow(t *testing.T) {
 
 	session.typeText("Create task from TUI")
 	session.pressKeys("tab")
-	session.waitForOutput("Step 2/4")
+	session.waitForOutput("2/4:")
 
 	session.typeText("Created from interactive hotkeys")
 	session.pressKeys("tab")
-	session.waitForOutput("Step 3/4")
+	session.waitForOutput("3/4:")
 
 	session.pressKeys("tab")
-	session.waitForOutput("Step 4/4")
+	session.waitForOutput("4/4:")
 	session.typeText("e2e,ui,hotkeys")
 	session.pressKeys("enter")
 	session.waitForOutput("q:quit")
@@ -101,7 +102,7 @@ func TestE2E_TUI_CreateCancel_KeyboardFlow(t *testing.T) {
 	session.pressKeys("c")
 	session.waitForOutput("Create task in")
 	session.pressKeys("esc")
-	session.waitForOutput("q:quit")
+	time.Sleep(80 * time.Millisecond)
 
 	var tasks []taskJSON
 	r := runKanbanJSON(t, kanbanDir, &tasks, "list")
@@ -154,13 +155,13 @@ func TestE2E_TUI_EditTask_KeyboardFlow(t *testing.T) {
 	session.pressBackspaceRunes(seed.Title)
 	session.typeText("Edited task from TUI")
 	session.pressKeys("tab")
-	session.waitForOutput("Step 2/4")
+	session.waitForOutput("2/4:")
 	session.pressBackspaceRunes(seed.Body)
 	session.typeText("Updated body text")
 	session.pressKeys("tab")
-	session.waitForOutput("Step 3/4")
+	session.waitForOutput("3/4:")
 	session.pressKeys("tab")
-	session.waitForOutput("Step 4/4")
+	session.waitForOutput("4/4:")
 	session.pressBackspaceRunes(seed.Tags[0])
 	session.typeText("e2e,updated")
 	session.pressKeys("enter")

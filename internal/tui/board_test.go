@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/date"
@@ -84,12 +85,12 @@ func setupTestBoard(t *testing.T) (*tui.Board, *config.Config) {
 }
 
 func sendKey(b *tui.Board, k string) *tui.Board {
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+	m, _ := b.Update(tea.KeyPressMsg{Code: rune(k[0]), Text: k})
 	return m.(*tui.Board)
 }
 
-func sendSpecialKey(b *tui.Board, k tea.KeyType) *tui.Board {
-	m, _ := b.Update(tea.KeyMsg{Type: k})
+func sendSpecialKey(b *tui.Board, k rune) *tui.Board {
+	m, _ := b.Update(tea.KeyPressMsg{Code: k})
 	return m.(*tui.Board)
 }
 
@@ -128,7 +129,7 @@ func TestBoard_NarrowTerminalNoPanic(t *testing.T) {
 	for _, w := range []int{80, 60, 40, 20, 10, 4, 1} {
 		t.Run(fmt.Sprintf("width_%d", w), func(t *testing.T) {
 			b.Update(tea.WindowSizeMsg{Width: w, Height: 20})
-			v := b.View()
+			v := b.View().Content
 			if v == "" {
 				t.Error("expected non-empty view")
 			}
@@ -138,7 +139,7 @@ func TestBoard_NarrowTerminalNoPanic(t *testing.T) {
 
 func TestBoard_InitialState(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	v := b.View()
+	v := b.View().Content
 
 	// Should show all status columns.
 	if v == "" || v == viewLoading {
@@ -167,7 +168,7 @@ func TestBoard_NavigateColumns(t *testing.T) {
 	b = sendKey(b, "h")
 
 	// View should render without issues.
-	v := b.View()
+	v := b.View().Content
 	if v == "" || v == viewLoading {
 		t.Error("expected valid board view after navigation")
 	}
@@ -186,7 +187,7 @@ func TestBoard_NavigateRows(t *testing.T) {
 	b = sendKey(b, "k")
 
 	// Should not panic.
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_EnterDetail(t *testing.T) {
@@ -194,7 +195,7 @@ func TestBoard_EnterDetail(t *testing.T) {
 
 	// Press enter to see detail.
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	// Detail view should show task fields.
 	if !containsStr(v, "Status:") {
@@ -203,7 +204,7 @@ func TestBoard_EnterDetail(t *testing.T) {
 
 	// Press esc to go back.
 	b = sendSpecialKey(b, tea.KeyEsc)
-	v = b.View()
+	v = b.View().Content
 
 	// Should be back to board.
 	if containsStr(v, "Press q/esc to go back") {
@@ -216,7 +217,7 @@ func TestBoard_MoveDialog(t *testing.T) {
 
 	// Press m to open move dialog.
 	b = sendKey(b, "m")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "Move #") {
 		t.Error("expected move dialog")
@@ -227,7 +228,7 @@ func TestBoard_MoveDialog(t *testing.T) {
 
 	// Press esc to cancel.
 	b = sendSpecialKey(b, tea.KeyEsc)
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_MoveTask(t *testing.T) {
@@ -275,7 +276,7 @@ func TestBoard_MoveNext(t *testing.T) {
 		t.Errorf("expected status 'todo', got %q", tk.Status)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_MovePrev(t *testing.T) {
@@ -301,7 +302,7 @@ func TestBoard_MovePrev(t *testing.T) {
 		t.Errorf("expected status 'todo', got %q", tk.Status)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_MovePrevAtFirst(t *testing.T) {
@@ -309,7 +310,7 @@ func TestBoard_MovePrevAtFirst(t *testing.T) {
 
 	// Task 1 is in backlog (first status). P should show an error.
 	b = sendKey(b, "p")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "already at the first status") {
 		t.Error("expected error message when trying to move past first status")
@@ -321,7 +322,7 @@ func TestBoard_DeleteTask(t *testing.T) {
 
 	// Press d to start delete.
 	b = sendKey(b, "d")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "Delete task?") {
 		t.Error("expected delete confirmation dialog")
@@ -343,7 +344,7 @@ func TestBoard_DeleteTask(t *testing.T) {
 		t.Errorf("status = %q, want %s", tk.Status, statusArchived)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_DeleteCancel(t *testing.T) {
@@ -358,14 +359,14 @@ func TestBoard_DeleteCancel(t *testing.T) {
 		t.Error("expected task 1 to still exist after cancel")
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_EscQuitFromBoard(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	// Pressing Esc on the board view should produce a quit command.
-	_, cmd := b.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := b.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if cmd == nil {
 		t.Fatal("expected quit command from Esc on board view, got nil")
 	}
@@ -380,7 +381,7 @@ func TestBoard_HelpShowsEscAsQuit(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	b = sendKey(b, "?")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "esc") {
 		t.Error("expected help view to mention esc as a quit key")
@@ -390,7 +391,7 @@ func TestBoard_HelpShowsEscAsQuit(t *testing.T) {
 func TestBoard_StatusBarShowsQuit(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "q:quit") {
 		t.Error("expected status bar to mention q:quit")
@@ -400,7 +401,7 @@ func TestBoard_StatusBarShowsQuit(t *testing.T) {
 func TestBoard_StatusBarShowsPriorityHint(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "+/-:priority") {
 		t.Error("expected status bar to contain +/-:priority hint")
@@ -411,7 +412,7 @@ func TestBoard_HelpView(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	b = sendKey(b, "?")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "Keyboard Shortcuts") {
 		t.Error("expected help view")
@@ -419,7 +420,7 @@ func TestBoard_HelpView(t *testing.T) {
 
 	// Any key should close help.
 	b = sendKey(b, "q")
-	v = b.View()
+	v = b.View().Content
 
 	if containsStr(v, "Keyboard Shortcuts") {
 		t.Error("expected help view to close")
@@ -443,7 +444,7 @@ func TestBoard_Refresh(t *testing.T) {
 
 	// Press r to refresh.
 	b = sendKey(b, "r")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "External Task") {
 		t.Error("expected External Task in view after refresh")
@@ -468,7 +469,7 @@ func TestBoard_EmptyBoard(t *testing.T) {
 	b := tui.NewBoard(cfg)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "(empty)") {
 		t.Error("expected empty column indicator")
 	}
@@ -482,7 +483,7 @@ func TestBoard_HideEmptyColumns_ConfigEnabled(t *testing.T) {
 	b.SetNow(testNow)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "todo (0)") {
 		t.Error("expected todo empty column to be hidden")
 	}
@@ -513,7 +514,7 @@ func TestBoard_HideEmptyColumns_AllEmptyFallback(t *testing.T) {
 	b := tui.NewBoard(cfg)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "No statuses configured.") {
 		t.Error("expected fallback columns on empty board, got no-statuses message")
 	}
@@ -553,14 +554,14 @@ func TestBoard_ClaimedByDisplayed(t *testing.T) {
 	b := tui.NewBoard(cfg)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "@agent-1") {
 		t.Error("expected @agent-1 in board view for claimed task")
 	}
 
 	// Also check detail view.
 	b = sendSpecialKey(b, tea.KeyEnter)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "agent-1") {
 		t.Error("expected agent-1 in detail view for claimed task")
 	}
@@ -611,7 +612,7 @@ func TestBoard_DetailStartsAtTop(t *testing.T) {
 
 	b = sendKey(b, "r")     // refresh to pick up body change
 	b = sendKey(b, "enter") // enter detail view
-	v := b.View()
+	v := b.View().Content
 
 	// Should show title at the top.
 	if !containsStr(v, "Task #1") {
@@ -629,7 +630,7 @@ func TestBoard_DetailFitsTerminal(t *testing.T) {
 
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	lines := strings.Split(v, "\n")
 	if len(lines) > 40 {
@@ -648,7 +649,7 @@ func TestBoard_DetailScrollDown(t *testing.T) {
 	for range 20 {
 		b = sendKey(b, "j")
 	}
-	v := b.View()
+	v := b.View().Content
 
 	// After scrolling, the first body line should be gone.
 	if containsStr(v, "Body line 1 content") {
@@ -676,7 +677,7 @@ func TestBoard_DetailWrapsLongLines(t *testing.T) {
 
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	// No line should exceed terminal width (measure visual width, not raw bytes).
 	for i, line := range strings.Split(v, "\n") {
@@ -710,7 +711,7 @@ func TestBoard_DetailTitleWraps(t *testing.T) {
 	// Navigate to detail view of task #1.
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	// 1. Every line must fit within the terminal width.
 	// Use rune count (not byte length) so multi-byte chars like ─ are measured correctly.
@@ -744,7 +745,7 @@ func TestBoard_ScrollHeaderVisible(t *testing.T) {
 	for range 5 {
 		b = sendKey(b, "j")
 	}
-	v := b.View()
+	v := b.View().Content
 
 	// Total output lines must not exceed terminal height.
 	lines := strings.Split(v, "\n")
@@ -813,7 +814,7 @@ func setupTestBoardWithTitleLines(t *testing.T, titleLines int) (*tui.Board, *co
 
 func TestBoard_TitleLines1_DefaultBehavior(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Task A") {
 		t.Error("expected Task A in default title_lines=1 view")
 	}
@@ -821,7 +822,7 @@ func TestBoard_TitleLines1_DefaultBehavior(t *testing.T) {
 
 func TestBoard_TitleLines2_WrapsLongTitle(t *testing.T) {
 	b, _ := setupTestBoardWithTitleLines(t, 2)
-	v := b.View()
+	v := b.View().Content
 
 	// Title should be visible (at least the first part).
 	if !containsStr(v, "Implement") {
@@ -834,8 +835,8 @@ func TestBoard_TitleLines2_MoreTitleVisible(t *testing.T) {
 	b1, _ := setupTestBoardWithTitleLines(t, 1)
 	b2, _ := setupTestBoardWithTitleLines(t, 2)
 
-	v1 := b1.View()
-	v2 := b2.View()
+	v1 := b1.View().Content
+	v2 := b2.View().Content
 
 	// "SAML" is near the end of the first task title. With 2 lines
 	// and 80-width columns, it should be visible in the 2-line version.
@@ -848,7 +849,7 @@ func TestBoard_TitleLines2_ContinuationUsesFullWidth(t *testing.T) {
 	b, _ := setupTestBoardWithTitleLines(t, 2)
 	// Use a wider terminal so continuation lines have enough room to show content.
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-	v := b.View()
+	v := b.View().Content
 
 	// "authentication" is on the continuation line. With full-width wrapping,
 	// it should appear. Without full-width (old behavior), the ID-prefix
@@ -864,7 +865,7 @@ func TestBoard_ScrollWithTitleLines2(t *testing.T) {
 	b.Update(tea.WindowSizeMsg{Width: 80, Height: 15})
 
 	b = sendKey(b, "j")
-	v := b.View()
+	v := b.View().Content
 
 	lines := strings.Split(v, "\n")
 	const termHeight = 15
@@ -916,7 +917,7 @@ func TestBoard_ReloadMsg(t *testing.T) {
 	}
 
 	// Before ReloadMsg, the new task shouldn't be visible.
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "Reload Test Task") {
 		t.Error("expected new task NOT visible before ReloadMsg")
 	}
@@ -925,7 +926,7 @@ func TestBoard_ReloadMsg(t *testing.T) {
 	m, _ := b.Update(tui.ReloadMsg{})
 	b = m.(*tui.Board)
 
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Reload Test Task") {
 		t.Error("expected new task visible after ReloadMsg")
 	}
@@ -936,7 +937,7 @@ func TestBoard_ReloadMsg_RefreshesDetailView(t *testing.T) {
 
 	// Open detail view for Task A (ID=1).
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Task A") {
 		t.Fatal("expected detail view showing Task A")
 	}
@@ -956,7 +957,7 @@ func TestBoard_ReloadMsg_RefreshesDetailView(t *testing.T) {
 	}
 
 	// Before reload, detail still shows old title.
-	v = b.View()
+	v = b.View().Content
 	if containsStr(v, "Task A Updated") {
 		t.Error("expected old title before ReloadMsg")
 	}
@@ -965,7 +966,7 @@ func TestBoard_ReloadMsg_RefreshesDetailView(t *testing.T) {
 	m, _ := b.Update(tui.ReloadMsg{})
 	b = m.(*tui.Board)
 
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Task A Updated") {
 		t.Error("expected updated title after ReloadMsg in detail view")
 	}
@@ -976,7 +977,7 @@ func TestBoard_ReloadMsg_ClosesDetailOnDelete(t *testing.T) {
 
 	// Open detail view for Task A (ID=1).
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Task A") {
 		t.Fatal("expected detail view showing Task A")
 	}
@@ -994,7 +995,7 @@ func TestBoard_ReloadMsg_ClosesDetailOnDelete(t *testing.T) {
 	m, _ := b.Update(tui.ReloadMsg{})
 	b = m.(*tui.Board)
 
-	v = b.View()
+	v = b.View().Content
 	// Should be back on board view (showing column headers, not detail).
 	if containsStr(v, "Task A") {
 		t.Error("expected Task A not visible after deletion")
@@ -1007,7 +1008,7 @@ func TestBoard_ReloadMsg_ClosesDetailOnDelete(t *testing.T) {
 
 func TestBoard_UnknownMsg(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	vBefore := b.View()
+	vBefore := b.View().Content
 
 	// Send an unknown message type.
 	type customMsg struct{}
@@ -1017,7 +1018,7 @@ func TestBoard_UnknownMsg(t *testing.T) {
 	if cmd != nil {
 		t.Error("expected nil cmd for unknown message")
 	}
-	if b.View() != vBefore {
+	if b.View().Content != vBefore {
 		t.Error("expected board unchanged after unknown message")
 	}
 }
@@ -1085,7 +1086,7 @@ func TestBoard_DetailShowsAllMetadata(t *testing.T) {
 
 	// Enter detail view.
 	b = sendSpecialKey(b, tea.KeyEnter)
-	v := b.View()
+	v := b.View().Content
 
 	checks := []struct {
 		label string
@@ -1124,13 +1125,13 @@ func TestBoard_DetailScrollUp(t *testing.T) {
 	for range 20 {
 		b = sendKey(b, "j")
 	}
-	vDown := b.View()
+	vDown := b.View().Content
 
 	// Scroll back up 20 lines (back to top).
 	for range 20 {
 		b = sendKey(b, "k")
 	}
-	vUp := b.View()
+	vUp := b.View().Content
 
 	// After scrolling back up fully, the title should be visible again.
 	if !containsStr(vUp, "Task #1") {
@@ -1150,7 +1151,7 @@ func TestBoard_DetailScrollUpAtTop(t *testing.T) {
 
 	// Press k at the top — should be a no-op.
 	b = sendKey(b, "k")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "Task #1") {
 		t.Error("expected Task #1 still visible after k at top")
@@ -1169,7 +1170,7 @@ func TestBoard_DetailScrollToTop(t *testing.T) {
 	}
 	// Press g to jump to top.
 	b = sendKey(b, "g")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "Task #1") {
 		t.Error("expected Task #1 visible after pressing g")
@@ -1184,7 +1185,7 @@ func TestBoard_DetailScrollToBottom(t *testing.T) {
 
 	// Press G to jump to bottom.
 	b = sendKey(b, "G")
-	v := b.View()
+	v := b.View().Content
 
 	// Last body lines should be visible.
 	if !containsStr(v, "Body line 50") {
@@ -1208,7 +1209,7 @@ func TestBoard_DetailScrollClampsPastEnd(t *testing.T) {
 
 	// Jump to bottom and capture the view.
 	b = sendKey(b, "G")
-	bottomView := b.View()
+	bottomView := b.View().Content
 
 	// Press j many more times past the end.
 	const overshoot = 30
@@ -1217,14 +1218,14 @@ func TestBoard_DetailScrollClampsPastEnd(t *testing.T) {
 	}
 
 	// View should still show the same bottom content (no further scrolling).
-	overshootView := b.View()
+	overshootView := b.View().Content
 	if overshootView != bottomView {
 		t.Error("pressing j past the end changed the view — scroll offset is not clamped")
 	}
 
 	// Press k once — should immediately scroll up by one line.
 	b = sendKey(b, "k")
-	afterUp := b.View()
+	afterUp := b.View().Content
 	if afterUp == bottomView {
 		t.Error("pressing k after overshoot did not scroll up — stored offset was not clamped")
 	}
@@ -1234,13 +1235,13 @@ func TestBoard_DetailExitBackspace(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	b = sendKey(b, "enter") // detail view
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Status:") {
 		t.Fatal("expected detail view")
 	}
 
 	b = sendSpecialKey(b, tea.KeyBackspace) // exit detail
-	v = b.View()
+	v = b.View().Content
 	if containsStr(v, "Press q/esc to go back") {
 		t.Error("expected to return to board view after backspace")
 	}
@@ -1265,7 +1266,7 @@ func TestBoard_DetailUnescapesBody(t *testing.T) {
 
 	b = sendKey(b, "r")     // refresh
 	b = sendKey(b, "enter") // open detail
-	v := b.View()
+	v := b.View().Content
 
 	// The literal \n should have been rendered as a newline, producing two lines.
 	if containsStr(v, `\n`) {
@@ -1297,7 +1298,7 @@ func TestBoard_DetailRendersMarkdown(t *testing.T) {
 
 	b = sendKey(b, "r")     // refresh
 	b = sendKey(b, "enter") // open detail
-	v := b.View()
+	v := b.View().Content
 
 	// Markdown bold markers should be stripped by glamour rendering.
 	if containsStr(v, "**bold**") {
@@ -1347,7 +1348,7 @@ func TestBoard_DetailHyphenWrapNoOrphans(t *testing.T) {
 
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	// Check that no line is an orphan fragment (very short non-empty,
 	// non-hint line in the middle of the output).
@@ -1393,7 +1394,7 @@ func TestBoard_TruncateUnicodeArrow(t *testing.T) {
 
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	v := b.View()
+	v := b.View().Content
 
 	// The arrows should be preserved intact — not corrupted by byte slicing.
 	if !containsStr(v, "retriever→formatter→prompt") {
@@ -1464,7 +1465,7 @@ func TestBoard_MoveNextAtLast(t *testing.T) {
 	}
 	// Press N on a task in "done" (last status).
 	b = sendKey(b, "n")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "already at the last status") {
 		t.Error("expected error message when trying to move next past last status")
@@ -1478,7 +1479,7 @@ func TestBoard_MoveNextEmptyColumn(t *testing.T) {
 	b = sendKey(b, "l")
 	// Press N — should not panic.
 	b = sendKey(b, "n")
-	v := b.View()
+	v := b.View().Content
 
 	// Just verify it renders without panic.
 	if v == "" {
@@ -1493,7 +1494,7 @@ func TestBoard_MovePrevEmptyColumn(t *testing.T) {
 	b = sendKey(b, "l")
 	// Press P — should not panic.
 	b = sendKey(b, "p")
-	v := b.View()
+	v := b.View().Content
 
 	if v == "" {
 		t.Error("expected non-empty view")
@@ -1518,7 +1519,7 @@ func TestBoard_RaisePriority(t *testing.T) {
 		t.Errorf("expected priority 'critical', got %q", tk.Priority)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_LowerPriority(t *testing.T) {
@@ -1539,7 +1540,7 @@ func TestBoard_LowerPriority(t *testing.T) {
 		t.Errorf("expected priority 'medium', got %q", tk.Priority)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_RaisePriorityWithEquals(t *testing.T) {
@@ -1560,7 +1561,7 @@ func TestBoard_RaisePriorityWithEquals(t *testing.T) {
 		t.Errorf("expected priority 'critical', got %q", tk.Priority)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_LowerPriorityWithUnderscore(t *testing.T) {
@@ -1581,7 +1582,7 @@ func TestBoard_LowerPriorityWithUnderscore(t *testing.T) {
 		t.Errorf("expected priority 'medium', got %q", tk.Priority)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_RaisePriorityAtMax(t *testing.T) {
@@ -1592,7 +1593,7 @@ func TestBoard_RaisePriorityAtMax(t *testing.T) {
 
 	// Now try to raise again — should show error.
 	b = sendKey(b, "+")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "already at the highest priority") {
 		t.Error("expected error when raising priority past maximum")
 	}
@@ -1620,7 +1621,7 @@ func TestBoard_LowerPriorityAtMin(t *testing.T) {
 
 	// Now at "low" — try to lower again.
 	b = sendKey(b, "-")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "already at the lowest priority") {
 		t.Error("expected error when lowering priority past minimum")
 	}
@@ -1650,7 +1651,7 @@ func TestBoard_PriorityCursorFollows(t *testing.T) {
 		t.Errorf("expected priority 'low', got %q", tk.Priority)
 	}
 
-	_ = b.View()
+	_ = b.View().Content
 }
 
 func TestBoard_PriorityEmptyColumn(t *testing.T) {
@@ -1660,7 +1661,7 @@ func TestBoard_PriorityEmptyColumn(t *testing.T) {
 	b = sendKey(b, "l")
 	// Press + — should not panic.
 	b = sendKey(b, "+")
-	v := b.View()
+	v := b.View().Content
 
 	if v == "" {
 		t.Error("expected non-empty view")
@@ -1684,7 +1685,7 @@ func TestBoard_DeleteTaskFileGone(t *testing.T) {
 
 	// Confirm delete — should hit the FindByID error path.
 	b = sendKey(b, "y")
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "finding task") {
 		t.Error("expected 'finding task' error in view after file was removed")
@@ -1696,7 +1697,7 @@ func TestBoard_ColumnWidthCapped(t *testing.T) {
 
 	// Set very wide terminal: 300 / 5 columns = 60, but max is 50.
 	b.Update(tea.WindowSizeMsg{Width: 300, Height: 40})
-	v := b.View()
+	v := b.View().Content
 
 	// The board should render without issues.
 	if v == "" || v == viewLoading {
@@ -1707,7 +1708,7 @@ func TestBoard_ColumnWidthCapped(t *testing.T) {
 	lines := strings.Split(v, "\n")
 	if len(lines) > 0 {
 		// With 5 columns at max 50 chars, total should be <= 250.
-		if len(lines[0]) > 250 {
+		if lipgloss.Width(lines[0]) > 250 {
 			t.Errorf("header line too wide: %d chars (max expected 250)", len(lines[0]))
 		}
 	}
@@ -1729,7 +1730,7 @@ func TestBoard_ScrollUpEnsureVisible(t *testing.T) {
 	for range 10 {
 		b = sendKey(b, "k")
 	}
-	v := b.View()
+	v := b.View().Content
 
 	// The first task in the done column should be visible after scrolling back.
 	if !containsStr(v, "Done task 1") {
@@ -1749,7 +1750,7 @@ func TestBoard_TickMsgUpdatesAge(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	// Initial view shows "2h" because testNow is 2h after testRefTime.
-	v1 := b.View()
+	v1 := b.View().Content
 	if !containsStr(v1, "2h") {
 		t.Fatal("expected initial view to contain '2h' age")
 	}
@@ -1765,7 +1766,7 @@ func TestBoard_TickMsgUpdatesAge(t *testing.T) {
 	}
 
 	// View should now show "3h" instead of "2h".
-	v2 := b.View()
+	v2 := b.View().Content
 	if !containsStr(v2, "3h") {
 		t.Errorf("expected view to contain '3h' after clock advance, got:\n%s", v2)
 	}
@@ -1815,7 +1816,7 @@ func TestBoard_ClaimOnSeparateLine(t *testing.T) {
 	b.SetNow(testNow)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 
 	// Claim info must appear in the view.
 	if !containsStr(v, "@agent-1") {
@@ -1874,7 +1875,7 @@ func TestBoard_CardsDoNotRenderBlankPaddingLines(t *testing.T) {
 	b.SetNow(testNow)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	v := b.View()
+	v := b.View().Content
 
 	if !containsStr(v, "@agent-1") {
 		t.Fatalf("expected @agent-1 in view, got:\n%s", v)
@@ -1927,7 +1928,7 @@ func TestBoard_DurationHiddenByConfig(t *testing.T) {
 	b := tui.NewBoard(cfg)
 	b.SetNow(testNow)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	v := b.View()
+	v := b.View().Content
 
 	// The view renders columns side-by-side. Check the details line of each card.
 	// Backlog card should show "medium" without "2h".
@@ -2035,7 +2036,7 @@ func TestBoard_BottomLineStableWhenScrolling(t *testing.T) {
 	// Collect line counts as we scroll through all tasks.
 	var lineCounts []int
 	for i := 0; i < 8; i++ {
-		v := b.View()
+		v := b.View().Content
 		lines := strings.Split(v, "\n")
 		lineCounts = append(lineCounts, len(lines))
 
@@ -2129,7 +2130,7 @@ func TestBoard_ScrollFollowsSelectedTask(t *testing.T) {
 	// Scroll down through all tasks, checking the selected task is visible.
 	for i := 1; i < len(expectedOrder); i++ {
 		b = sendKey(b, "j")
-		v := b.View()
+		v := b.View().Content
 		selectedID := fmt.Sprintf("#%d", expectedOrder[i])
 		if !containsStr(v, selectedID) {
 			t.Errorf("after %d down-scrolls: selected task %s is not visible in the view",
@@ -2140,7 +2141,7 @@ func TestBoard_ScrollFollowsSelectedTask(t *testing.T) {
 	// Also verify scrolling back up keeps the selected task visible.
 	for i := len(expectedOrder) - 2; i >= 0; i-- {
 		b = sendKey(b, "k")
-		v := b.View()
+		v := b.View().Content
 		selectedID := fmt.Sprintf("#%d", expectedOrder[i])
 		if !containsStr(v, selectedID) {
 			t.Errorf("scrolling up to task %s: not visible in the view", selectedID)
@@ -2164,7 +2165,7 @@ func TestBoard_ErrorDoesNotHideColumnHeaders(t *testing.T) {
 	}
 	b = sendKey(b, "n") // moveNext on "done" → error: already at last status
 
-	v := b.View()
+	v := b.View().Content
 
 	// The error should be visible.
 	if !containsStr(v, "Error:") {
@@ -2195,7 +2196,7 @@ func TestBoard_ColumnHeadersAlwaysVisible(t *testing.T) {
 	// Include small heights (5-7) where card+indicators can exceed budget.
 	for _, height := range []int{5, 6, 7, 8, 10, 15, 20, 30, 40} {
 		b.Update(tea.WindowSizeMsg{Width: 100, Height: height})
-		v := b.View()
+		v := b.View().Content
 
 		// The first non-empty line should contain column headers.
 		firstLine := strings.TrimSpace(stripANSI(strings.Split(v, "\n")[0]))
@@ -2262,7 +2263,7 @@ func TestBoard_ColumnHeadersVisibleWithManyTasks(t *testing.T) {
 
 	for _, height := range []int{10, 15, 20, 25, 30} {
 		b.Update(tea.WindowSizeMsg{Width: 100, Height: height})
-		v := b.View()
+		v := b.View().Content
 		lines := strings.Split(v, "\n")
 
 		if len(lines) > height {
@@ -2283,8 +2284,8 @@ func TestBoard_DebugScreenOpensAndCloses(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	// Ctrl+D opens debug screen.
-	b = sendSpecialKey(b, tea.KeyCtrlD)
-	v := b.View()
+	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	v := b.View().Content
 	if !containsStr(v, "Debug Info") {
 		t.Fatal("expected debug screen after Ctrl+D")
 	}
@@ -2294,7 +2295,7 @@ func TestBoard_DebugScreenOpensAndCloses(t *testing.T) {
 
 	// Esc closes debug screen.
 	b = sendSpecialKey(b, tea.KeyEsc)
-	v = b.View()
+	v = b.View().Content
 	if containsStr(v, "Debug Info") {
 		t.Error("expected board view after closing debug screen")
 	}
@@ -2303,8 +2304,8 @@ func TestBoard_DebugScreenOpensAndCloses(t *testing.T) {
 func TestBoard_DebugScreenShowsInfo(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	b = sendSpecialKey(b, tea.KeyCtrlD)
-	v := b.View()
+	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	v := b.View().Content
 
 	// Should show terminal dimensions.
 	if !containsStr(v, "120x40") {
@@ -2323,14 +2324,14 @@ func TestBoard_DebugScreenShowsInfo(t *testing.T) {
 func TestBoard_DebugScreenCtrlDCloses(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	b = sendSpecialKey(b, tea.KeyCtrlD)
-	if !containsStr(b.View(), "Debug Info") {
+	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	if !containsStr(b.View().Content, "Debug Info") {
 		t.Fatal("expected debug screen")
 	}
 
 	// Ctrl+D again should close it.
-	b = sendSpecialKey(b, tea.KeyCtrlD)
-	v := b.View()
+	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	v := b.View().Content
 	if containsStr(v, "Debug Info") {
 		t.Error("expected board view after second Ctrl+D")
 	}

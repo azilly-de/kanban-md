@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/glamour"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/config"
@@ -164,27 +164,31 @@ func (b *Board) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // View implements tea.Model.
-func (b *Board) View() string {
+func (b *Board) View() tea.View {
 	if b.width == 0 {
-		return "Loading..."
+		return tea.NewView("Loading...")
 	}
 
+	var content string
 	switch b.view {
 	case viewDetail:
-		return b.viewDetail()
+		content = b.viewDetail()
 	case viewMove:
-		return b.viewMoveDialog()
+		content = b.viewMoveDialog()
 	case viewConfirmDelete:
-		return b.viewDeleteConfirm()
+		content = b.viewDeleteConfirm()
 	case viewHelp:
-		return b.viewHelp()
+		content = b.viewHelp()
 	case viewCreate:
-		return b.viewCreateDialog()
+		content = b.viewCreateDialog()
 	case viewDebug:
-		return b.viewDebugScreen()
+		content = b.viewDebugScreen()
 	default:
-		return b.viewBoard()
+		content = b.viewBoard()
 	}
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
 }
 
 func (b *Board) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -339,7 +343,7 @@ func (b *Board) handleEditStart() {
 	b.createBodyInput.SetValue(bodyText)
 	b.createTagsInput.SetValue(tagText)
 	b.createTitleInput.SetCursor(len([]rune(t.Title)))
-	b.createBodyInput.SetCursor(len([]rune(bodyText)))
+	b.createBodyInput.SetCursorColumn(len([]rune(bodyText)))
 	b.createTagsInput.SetCursor(len([]rune(tagText)))
 	b.focusCreateField()
 	b.view = viewCreate
@@ -367,7 +371,7 @@ func (b *Board) resetCreateState() {
 
 func (b *Board) handleCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Esc always cancels the entire wizard.
-	if msg.Type == tea.KeyEscape {
+	if msg.String() == keyEsc {
 		b.resetCreateState()
 		b.view = viewBoard
 		return b, nil
@@ -383,7 +387,16 @@ func (b *Board) handleCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	// Enter without Ctrl submits from single-line fields (title, tags, priority)
 	// but allows newlines in the body field (textarea).
-	if msg.Type == tea.KeyEnter && b.createStep != stepBody {
+	if msg.String() == keyEnter && b.createStep != stepBody {
+		if b.createIsEdit {
+			return b.executeEdit()
+		}
+		return b.executeCreate()
+	}
+
+	// Alt+Enter submits from single-line fields (like Enter),
+	// falls through to textarea for newline insertion in body.
+	if msg.String() == "alt+enter" && b.createStep != stepBody {
 		if b.createIsEdit {
 			return b.executeEdit()
 		}
@@ -507,8 +520,8 @@ func (b *Board) applyCreateInputLayout() {
 		return
 	}
 
-	b.createTitleInput.Width = inputWidth
-	b.createTagsInput.Width = inputWidth
+	b.createTitleInput.SetWidth(inputWidth)
+	b.createTagsInput.SetWidth(inputWidth)
 	b.createBodyInput.SetWidth(inputWidth)
 	b.createBodyInput.SetHeight(createBodyInputLines)
 }
@@ -779,6 +792,8 @@ func (b *Board) loadTasks() {
 	}
 	b.tasks = visibleTasks
 
+	// Sort by ID first so that the stable priority sort preserves ID order for ties.
+	board.Sort(visibleTasks, "id", false, b.cfg)
 	// Sort tasks by priority (higher priority first).
 	board.Sort(visibleTasks, "priority", true, b.cfg)
 
@@ -1373,7 +1388,7 @@ func (b *Board) renderCard(t *task.Task, active bool, width int) string {
 		style = activeCardStyle
 	}
 
-	return style.Width(width - 2).Render(content) //nolint:mnd // border width
+	return style.Width(width).Render(content) //nolint:mnd // column width
 }
 
 func (b *Board) cardHeight(t *task.Task, width int) int {

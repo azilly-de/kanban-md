@@ -291,6 +291,8 @@ func TestMetricsCompactNoAging(t *testing.T) {
 }
 
 func TestMetricsCompactNilValues(t *testing.T) {
+	t.Cleanup(DisableColor)
+	DisableColor()
 	metrics := board.Metrics{
 		Throughput7d:  0,
 		Throughput30d: 0,

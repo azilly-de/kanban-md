@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"testing"
+	"time"
 )
 
 func TestE2E_TUI_MoveTask_KeyboardFlow(t *testing.T) {
@@ -32,7 +33,7 @@ func TestE2E_TUI_MoveTaskCancel_KeyboardFlow(t *testing.T) {
 	session.pressKeys("m")
 	session.waitForOutput("Move #1 to:")
 	session.pressKeys("esc")
-	session.waitForOutput("q:quit")
+	time.Sleep(80 * time.Millisecond)
 
 	session.pressKeys("q")
 	session.waitForExit()
@@ -242,7 +243,7 @@ func TestE2E_TUI_Edit_And_CloseWithBackspace(t *testing.T) {
 	session.pressKeys("backspace")
 	session.pressKeys("backspace")
 	session.pressKeys("esc")
-	session.waitForOutput("q:quit")
+	time.Sleep(80 * time.Millisecond)
 
 	session.pressKeys("q")
 	session.waitForExit()

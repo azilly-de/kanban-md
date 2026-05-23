@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -18,14 +18,14 @@ func TestCreate_DialogOpensAndCloses(t *testing.T) {
 
 	// Press 'c' to open create dialog.
 	b = sendKey(b, "c")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Create task in") {
 		t.Error("expected create dialog, got:", v[:min(len(v), 200)])
 	}
 
 	// Press esc to cancel.
 	b = sendSpecialKey(b, tea.KeyEscape)
-	v = b.View()
+	v = b.View().Content
 	if containsStr(v, "Create task in") {
 		t.Error("expected board view after esc, but create dialog is still showing")
 	}
@@ -37,7 +37,7 @@ func TestCreate_TypesTitle(t *testing.T) {
 	b = sendKey(b, "c")
 	b = typeText(b, "New task")
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "New task") {
 		t.Error("expected typed title in dialog")
 	}
@@ -49,12 +49,12 @@ func TestCreate_BackspaceDeletesCharacter(t *testing.T) {
 	b = sendKey(b, "c")
 	// Type "AB" then backspace.
 	for _, ch := range "AB" {
-		m, _ := b.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
+		m, _ := b.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
 		b = m.(*tui.Board)
 	}
 	b = sendSpecialKey(b, tea.KeyBackspace)
 
-	v := b.View()
+	v := b.View().Content
 	// Should show "A" not "AB".
 	if containsStr(v, "AB") {
 		t.Error("backspace should have deleted the last character")
@@ -67,12 +67,13 @@ func TestCreate_BackspaceAliasDeletesCharacter(t *testing.T) {
 	b = sendKey(b, "c")
 	// Type "AB" then simulate a terminal backspace key as ctrl+h.
 	for _, ch := range "AB" {
-		m, _ := b.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
+		m, _ := b.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
 		b = m.(*tui.Board)
 	}
-	b = sendSpecialKey(b, tea.KeyCtrlH)
+	m, _ := b.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
+	b = m.(*tui.Board)
 
-	v := b.View()
+	v := b.View().Content
 	// Should show "A" not "AB".
 	if containsStr(v, "AB") {
 		t.Error("backspace alias should have deleted the last character")
@@ -82,7 +83,7 @@ func TestCreate_BackspaceAliasDeletesCharacter(t *testing.T) {
 // typeText sends each character as a rune key to the board.
 func typeText(b *tui.Board, text string) *tui.Board {
 	for _, ch := range text {
-		m, _ := b.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
+		m, _ := b.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
 		b = m.(*tui.Board)
 	}
 	return b
@@ -102,7 +103,7 @@ func TestCreate_EnterCreatesFromTitleStep(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyEnter)
 
 	// Board should be back to normal view with the new task visible.
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "My new task") {
 		t.Error("expected new task in board view")
 	}
@@ -134,7 +135,7 @@ func TestCreate_FullWizardCreatesTask(t *testing.T) {
 	b = sendKey(b, "c")
 
 	// Step 1: Title.
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 1/4: Title") {
 		t.Fatal("expected step 1 (Title)")
 	}
@@ -142,7 +143,7 @@ func TestCreate_FullWizardCreatesTask(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // advance to body
 
 	// Step 2: Body.
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Step 2/4: Body") {
 		t.Fatal("expected step 2 (Body)")
 	}
@@ -150,7 +151,7 @@ func TestCreate_FullWizardCreatesTask(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // advance to priority
 
 	// Step 3: Priority.
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Step 3/4: Priority") {
 		t.Fatal("expected step 3 (Priority)")
 	}
@@ -159,7 +160,7 @@ func TestCreate_FullWizardCreatesTask(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // advance to tags
 
 	// Step 4: Tags.
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Step 4/4: Tags") {
 		t.Fatal("expected step 4 (Tags)")
 	}
@@ -167,7 +168,7 @@ func TestCreate_FullWizardCreatesTask(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyEnter) // create
 
 	// Board should show the new task.
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Wizard task") {
 		t.Error("expected new task in board view")
 	}
@@ -196,7 +197,7 @@ func TestCreate_TabAdvancesToBodyStep(t *testing.T) {
 	b = typeText(b, "Some title")
 	b = sendSpecialKey(b, tea.KeyTab)
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 2/4: Body") {
 		t.Error("expected body step after Tab on title")
 	}
@@ -212,7 +213,7 @@ func TestCreate_EmptyTitleCancels(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyEnter)
 
 	// Should be back at board with no new task.
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "Create task in") {
 		t.Error("expected board view after empty enter")
 	}
@@ -231,7 +232,7 @@ func TestCreate_UsesCurrentColumnStatus(t *testing.T) {
 
 	// Open create dialog — should show "in-progress" in the prompt.
 	b = sendKey(b, "c")
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "in-progress") {
 		t.Error("expected 'in-progress' in create dialog")
 	}
@@ -267,7 +268,7 @@ func TestCreate_SpaceInTitle(t *testing.T) {
 	b = sendKey(b, "c")
 	b = typeText(b, "hello world")
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "hello world") {
 		t.Error("expected 'hello world' in dialog")
 	}
@@ -278,7 +279,7 @@ func TestCreate_TitleInputWraps(t *testing.T) {
 	b = sendKey(b, "c")
 	b = typeText(b, "This title keeps typing forever")
 
-	if !containsStr(b.View(), "This title keeps typing forever") {
+	if !containsStr(b.View().Content, "This title keeps typing forever") {
 		t.Error("expected typed title in dialog")
 	}
 }
@@ -313,7 +314,7 @@ func TestCreate_BodyInputWraps(t *testing.T) {
 
 func TestCreate_StatusBarShowsCreateHint(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "c:create") {
 		t.Error("expected 'c:create' in status bar")
 	}
@@ -326,16 +327,16 @@ func TestCreate_ShiftTabNavigatesBack(t *testing.T) {
 	b = typeText(b, "Title")
 	b = sendSpecialKey(b, tea.KeyTab) // → body
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 2/4: Body") {
 		t.Fatal("expected body step")
 	}
 
 	// Shift+Tab back to title.
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	m, _ := b.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	b = m.(*tui.Board)
 
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "Step 1/4: Title") {
 		t.Error("expected title step after shift+tab")
 	}
@@ -353,7 +354,7 @@ func TestCreate_PrioritySelection(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // → body
 	b = sendSpecialKey(b, tea.KeyTab) // → priority
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 3/4: Priority") {
 		t.Fatal("expected priority step")
 	}
@@ -376,7 +377,7 @@ func TestCreate_EscCancelsFromAnyStep(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // → body
 	b = sendSpecialKey(b, tea.KeyEscape)
 
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "Create task in") {
 		t.Error("expected board view after esc from body step")
 	}
@@ -445,7 +446,7 @@ func TestCreate_EnterCreatesFromBodyStep(t *testing.T) {
 	b = typeText(b, "Some body")
 	b = sendKey(b, "ctrl+enter") // create from body step with Ctrl+Enter
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Quick create") {
 		t.Error("expected task in board after ctrl+enter from body step")
 	}
@@ -480,7 +481,7 @@ func TestCreate_EnterCreatesFromPriorityStep(t *testing.T) {
 	b = sendKey(b, "j")                 // select next priority
 	b = sendSpecialKey(b, tea.KeyEnter) // create from priority step
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Priority create") {
 		t.Error("expected task in board after enter from priority step")
 	}
@@ -515,7 +516,7 @@ func TestCreate_TabDoesNotAdvancePastLastStep(t *testing.T) {
 	b = sendSpecialKey(b, tea.KeyTab) // → tags
 	b = sendSpecialKey(b, tea.KeyTab) // should stay on tags
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 4/4: Tags") {
 		t.Error("expected to stay on tags step after extra tab")
 	}
@@ -528,10 +529,10 @@ func TestCreate_ShiftTabDoesNotGoPastFirstStep(t *testing.T) {
 	b = typeText(b, "Back test")
 
 	// Shift+Tab on first step should stay on title.
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	m, _ := b.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	b = m.(*tui.Board)
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "Step 1/4: Title") {
 		t.Error("expected to stay on title step after shift+tab")
 	}
@@ -542,7 +543,7 @@ func TestCreate_ConsistentHints(t *testing.T) {
 	b = sendKey(b, "c")
 
 	// Title step: should show tab:next and enter:create (no alt+enter).
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "tab:next") {
 		t.Error("expected 'tab:next' hint on title step")
 	}
@@ -555,7 +556,7 @@ func TestCreate_ConsistentHints(t *testing.T) {
 
 	// Body step.
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "tab:next") {
 		t.Error("expected 'tab:next' hint on body step")
 	}
@@ -568,7 +569,7 @@ func TestCreate_ConsistentHints(t *testing.T) {
 
 	// Priority step.
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "tab:next") {
 		t.Error("expected 'tab:next' hint on priority step")
 	}
@@ -578,7 +579,7 @@ func TestCreate_ConsistentHints(t *testing.T) {
 
 	// Tags step.
 	b = sendSpecialKey(b, tea.KeyTab)
-	v = b.View()
+	v = b.View().Content
 	if !containsStr(v, "enter:create") {
 		t.Error("expected 'enter:create' hint on tags step")
 	}
@@ -705,7 +706,7 @@ func countTaskFiles(t *testing.T, dir string) int {
 
 // sendAltEnter sends alt+enter to the board.
 func sendAltEnter(b *tui.Board) *tui.Board {
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyEnter, Alt: true})
+	m, _ := b.Update(tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt})
 	return m.(*tui.Board)
 }
 
@@ -763,7 +764,7 @@ func TestCreate_BodyUpDownNavigation(t *testing.T) {
 	b = typeText(b, "BBB")
 
 	// Navigate up to first line.
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ := b.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 	b = m.(*tui.Board)
 
 	// Type on first line — should modify first line.
@@ -808,7 +809,7 @@ func TestCreate_BodyBackspaceJoinsLines(t *testing.T) {
 	b = typeText(b, "CD")
 
 	// Move to start of second line and backspace to join.
-	m, _ := b.Update(tea.KeyMsg{Type: tea.KeyHome})
+	m, _ := b.Update(tea.KeyPressMsg{Code: tea.KeyHome})
 	b = m.(*tui.Board)
 	b = sendSpecialKey(b, tea.KeyBackspace)
 	b = sendKey(b, "ctrl+enter") // submit with Ctrl+Enter
@@ -845,7 +846,7 @@ func TestCreate_MultilineBodyView(t *testing.T) {
 	b = sendAltEnter(b)
 	b = typeText(b, "second line")
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "first line") {
 		t.Error("expected 'first line' in body view")
 	}
@@ -860,7 +861,7 @@ func TestCreate_BodyHintShowsAltEnter(t *testing.T) {
 	b = sendKey(b, "c")
 	b = sendSpecialKey(b, tea.KeyTab) // → body
 
-	v := b.View()
+	v := b.View().Content
 	if !containsStr(v, "enter:newline") {
 		t.Error("expected 'enter:newline' hint on body step")
 	}
@@ -878,7 +879,7 @@ func TestCreate_AltEnterOnTitleStepSubmits(t *testing.T) {
 	b = sendAltEnter(b) // should submit, not insert newline
 
 	// Should be back at board view.
-	v := b.View()
+	v := b.View().Content
 	if containsStr(v, "Create task in") {
 		t.Error("expected board view after alt+enter on title step")
 	}

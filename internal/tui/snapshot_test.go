@@ -8,9 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -19,10 +17,6 @@ import (
 
 var update = flag.Bool("update", false, "update golden files")
 
-func init() {
-	// Strip all ANSI codes so golden files are plain text.
-	lipgloss.SetColorProfile(termenv.Ascii)
-}
 
 func assertGolden(t *testing.T, name, got string) {
 	t.Helper()
@@ -54,36 +48,36 @@ func assertGolden(t *testing.T, name, got string) {
 
 func TestSnapshot_BoardView(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	assertGolden(t, "board_view", b.View())
+	assertGolden(t, "board_view", b.View().Content)
 }
 
 func TestSnapshot_DetailView(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "enter") // open detail
-	assertGolden(t, "detail_view", b.View())
+	assertGolden(t, "detail_view", b.View().Content)
 }
 
 func TestSnapshot_MoveDialog(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "m") // open move dialog
-	assertGolden(t, "move_dialog", b.View())
+	assertGolden(t, "move_dialog", b.View().Content)
 }
 
 func TestSnapshot_DeleteConfirm(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "d") // open delete confirm
-	assertGolden(t, "delete_confirm", b.View())
+	assertGolden(t, "delete_confirm", b.View().Content)
 }
 
 func TestSnapshot_HelpView(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b = sendKey(b, "?") // open help
-	assertGolden(t, "help_view", b.View())
+	assertGolden(t, "help_view", b.View().Content)
 }
 
 func TestSnapshot_BoardView80(t *testing.T) {
 	b, _ := setupTestBoard80(t)
-	assertGolden(t, "board_view_80", b.View())
+	assertGolden(t, "board_view_80", b.View().Content)
 }
 
 func setupTestBoard80(t *testing.T) (*tui.Board, *config.Config) {
@@ -96,7 +90,7 @@ func setupTestBoard80(t *testing.T) (*tui.Board, *config.Config) {
 func TestSnapshot_BoardView60(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	b.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
-	assertGolden(t, "board_view_60", b.View())
+	assertGolden(t, "board_view_60", b.View().Content)
 }
 
 func TestSnapshot_ScrollDown(t *testing.T) {
@@ -109,12 +103,12 @@ func TestSnapshot_ScrollDown(t *testing.T) {
 	for range 10 {
 		b = sendKey(b, "j")
 	}
-	assertGolden(t, "scroll_down", b.View())
+	assertGolden(t, "scroll_down", b.View().Content)
 }
 
 func TestSnapshot_ManyTasks(t *testing.T) {
 	b, _ := setupManyTasksBoard(t)
-	assertGolden(t, "many_tasks", b.View())
+	assertGolden(t, "many_tasks", b.View().Content)
 }
 
 func setupManyTasksBoard(t *testing.T) (*tui.Board, *config.Config) { //nolint:unparam // matches setupTestBoard signature
@@ -176,7 +170,7 @@ func TestSnapshot_DetailLongBody(t *testing.T) {
 	addLongBodyToTask(t, cfg, 1, 30)
 	b = sendKey(b, "r")
 	b = sendKey(b, "enter")
-	assertGolden(t, "detail_long_body", b.View())
+	assertGolden(t, "detail_long_body", b.View().Content)
 }
 
 func TestSnapshot_ScrollBothIndicators(t *testing.T) {
@@ -190,12 +184,12 @@ func TestSnapshot_ScrollBothIndicators(t *testing.T) {
 	for range 5 {
 		b = sendKey(b, "j")
 	}
-	assertGolden(t, "scroll_both_indicators", b.View())
+	assertGolden(t, "scroll_both_indicators", b.View().Content)
 }
 
 func TestSnapshot_Showcase(t *testing.T) {
 	b, _ := setupShowcaseBoard(t)
-	assertGolden(t, "showcase", b.View())
+	assertGolden(t, "showcase", b.View().Content)
 }
 
 func setupShowcaseBoard(t *testing.T) (*tui.Board, *config.Config) {
@@ -285,5 +279,5 @@ func TestSnapshot_EmptyBoard(t *testing.T) {
 
 	b := tui.NewBoard(cfg)
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	assertGolden(t, "empty_board", b.View())
+	assertGolden(t, "empty_board", b.View().Content)
 }
