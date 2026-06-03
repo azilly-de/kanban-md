@@ -265,7 +265,7 @@ func TestBoundary_ExecuteCreate_WriteError(t *testing.T) {
 	// Open create dialog and type a title, then Enter to create immediately.
 	b = sendKey(b, "c")
 	for _, ch := range "Fail task" {
-		m, _ := b.Update(	tea.KeyPressMsg{Code: ch, Text: string(ch)})
+		m, _ := b.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
 		b = m.(*tui.Board)
 	}
 	b = sendSpecialKey(b, tea.KeyEnter)
@@ -317,7 +317,7 @@ func TestBoundary_ExecuteCreate_ConfigSaveError(t *testing.T) {
 	// Open create dialog and type a title, then Enter to create immediately.
 	b = sendKey(b, "c")
 	for _, ch := range "Config fail" {
-		m, _ := b.Update(	tea.KeyPressMsg{Code: ch, Text: string(ch)})
+		m, _ := b.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
 		b = m.(*tui.Board)
 	}
 	b = sendSpecialKey(b, tea.KeyEnter)

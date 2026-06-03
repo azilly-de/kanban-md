@@ -17,7 +17,6 @@ import (
 
 var update = flag.Bool("update", false, "update golden files")
 
-
 func assertGolden(t *testing.T, name, got string) {
 	t.Helper()
 	got = stripANSI(got) // strip glamour ANSI codes not covered by lipgloss Ascii profile

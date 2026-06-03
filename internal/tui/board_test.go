@@ -2284,7 +2284,10 @@ func TestBoard_DebugScreenOpensAndCloses(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
 	// Ctrl+D opens debug screen.
-	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	{
+		m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		b = m.(*tui.Board)
+	}
 	v := b.View().Content
 	if !containsStr(v, "Debug Info") {
 		t.Fatal("expected debug screen after Ctrl+D")
@@ -2304,7 +2307,10 @@ func TestBoard_DebugScreenOpensAndCloses(t *testing.T) {
 func TestBoard_DebugScreenShowsInfo(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	{
+		m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		b = m.(*tui.Board)
+	}
 	v := b.View().Content
 
 	// Should show terminal dimensions.
@@ -2324,13 +2330,19 @@ func TestBoard_DebugScreenShowsInfo(t *testing.T) {
 func TestBoard_DebugScreenCtrlDCloses(t *testing.T) {
 	b, _ := setupTestBoard(t)
 
-	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	{
+		m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		b = m.(*tui.Board)
+	}
 	if !containsStr(b.View().Content, "Debug Info") {
 		t.Fatal("expected debug screen")
 	}
 
 	// Ctrl+D again should close it.
-	{ m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}); b = m.(*tui.Board) }
+	{
+		m, _ := b.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		b = m.(*tui.Board)
+	}
 	v := b.View().Content
 	if containsStr(v, "Debug Info") {
 		t.Error("expected board view after second Ctrl+D")

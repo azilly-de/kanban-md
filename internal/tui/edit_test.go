@@ -165,8 +165,8 @@ func TestEdit_PrefillsMultilineBody(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b = sendKey(b, "r") // refresh board
-	b = sendKey(b, "e") // open edit
+	b = sendKey(b, "r")               // refresh board
+	b = sendKey(b, "e")               // open edit
 	b = sendSpecialKey(b, tea.KeyTab) // → body step
 
 	v := b.View().Content
