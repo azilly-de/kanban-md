@@ -1,12 +1,12 @@
 # kanban-md
 
-[![CI](https://github.com/antopolskiy/kanban-md/actions/workflows/build.yml/badge.svg)](https://github.com/antopolskiy/kanban-md/actions/workflows/build.yml)
-[![Release](https://github.com/antopolskiy/kanban-md/actions/workflows/release.yml/badge.svg)](https://github.com/antopolskiy/kanban-md/actions/workflows/release.yml)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/antopolskiy/kanban-md)](https://go.dev/)
-[![Latest Release](https://img.shields.io/github/v/release/antopolskiy/kanban-md)](https://github.com/antopolskiy/kanban-md/releases/latest)
-[![codecov](https://codecov.io/gh/antopolskiy/kanban-md/graph/badge.svg)](https://codecov.io/gh/antopolskiy/kanban-md)
-[![Go Reference](https://pkg.go.dev/badge/github.com/antopolskiy/kanban-md.svg)](https://pkg.go.dev/github.com/antopolskiy/kanban-md)
-[![Go Report Card](https://goreportcard.com/badge/github.com/antopolskiy/kanban-md)](https://goreportcard.com/report/github.com/antopolskiy/kanban-md)
+[![CI](https://github.com/azilly-de/kanban-md/actions/workflows/build.yml/badge.svg)](https://github.com/azilly-de/kanban-md/actions/workflows/build.yml)
+[![Release](https://github.com/azilly-de/kanban-md/actions/workflows/release.yml/badge.svg)](https://github.com/azilly-de/kanban-md/actions/workflows/release.yml)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/azilly-de/kanban-md)](https://go.dev/)
+[![Latest Release](https://img.shields.io/github/v/release/azilly-de/kanban-md)](https://github.com/azilly-de/kanban-md/releases/latest)
+[![codecov](https://codecov.io/gh/azilly-de/kanban-md/graph/badge.svg)](https://codecov.io/gh/azilly-de/kanban-md)
+[![Go Reference](https://pkg.go.dev/badge/github.com/azilly-de/kanban-md.svg)](https://pkg.go.dev/github.com/azilly-de/kanban-md)
+[![Go Report Card](https://goreportcard.com/badge/github.com/azilly-de/kanban-md)](https://goreportcard.com/report/github.com/azilly-de/kanban-md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 An agents-first file-based Kanban. Built for multi-agent workflows to allow AI agents work in parallel without clashing. Ultra-fast single binary CLI. Agent skills included. Lean and future-proof: no database, no server, no SaaS — just files.
@@ -19,7 +19,7 @@ An agents-first file-based Kanban. Built for multi-agent workflows to allow AI a
 
 1. Install the tool
 ```bash
-brew install antopolskiy/tap/kanban-md
+go install github.com/azilly-de/kanban-md/cmd/kanban-md@latest
 ```
 
 2. Go to your project directory and create a board there
@@ -76,23 +76,15 @@ kanban-md tui
 
 ## Installation
 
-### Homebrew (macOS/Linux)
+### Go (recommended)
 
 ```bash
-brew install antopolskiy/tap/kanban-md
+go install github.com/azilly-de/kanban-md/cmd/kanban-md@latest
 ```
-
-### Go
-
-```bash
-go install github.com/antopolskiy/kanban-md/cmd/kanban-md@latest
-```
-
-Homebrew also installs `kbmd` as a shorthand alias for `kanban-md`.
 
 ### Binary downloads
 
-Pre-built binaries for macOS, Linux, and Windows are available on the [Releases](https://github.com/antopolskiy/kanban-md/releases/latest) page.
+Pre-built binaries for macOS, Linux, and Windows are available on the [Releases](https://github.com/azilly-de/kanban-md/releases/latest) page.
 
 ## Quick start
 
@@ -163,27 +155,37 @@ Optional body with more detail, context, or notes.
 The `config.yml` tracks board settings:
 
 ```yaml
-version: 3
+version: 10
 board:
   name: My Project
+  description: Project management board for My Project
 tasks_dir: tasks
 statuses:
-  - backlog
-  - todo
-  - name: in-progress
+  - status: backlog
+    color: "241"
+    wip_limit: 0
+  - status: todo
+    color: "236"
+    wip_limit: 10
+    show_duration: true
+  - status: in-progress
     require_claim: true
-  - name: review
+    color: "62"
+    wip_limit: 3
+    show_duration: true
+  - status: review
     require_claim: true
-  - done
-  - archived
+    color: "208"
+  - status: done
+    color: "34"
+    wip_limit: 0
+  - status: archived
+    color: "245"
 priorities:
   - low
   - medium
   - high
   - critical
-wip_limits:
-  in-progress: 3
-  review: 2
 classes:
   - name: expedite
     wip_limit: 1
@@ -196,6 +198,14 @@ defaults:
   status: backlog
   priority: medium
   class: standard
+tui:
+  title_lines: 2
+  age_thresholds:
+    - days: 1
+      color: "208"
+    - days: 3
+      color: "196"
+  hide_empty_columns: false
 next_id: 4
 ```
 
@@ -242,6 +252,7 @@ kanban-md create --title "My task" --description "Details here" [FLAGS]
 | `--parent` | | Parent task ID |
 | `--depends-on` | | Dependency task IDs (comma-separated) |
 | `--body` | | Task description (alias: `--description`) |
+| `--claim` | | Claim task for an agent |
 
 ### `list`
 
@@ -328,6 +339,8 @@ kanban-md edit 1,2,3 --priority high  # batch edit
 | `--clear-branch` | Clear branch field |
 | `--worktree` | Set worktree path |
 | `--clear-worktree` | Clear worktree field |
+| `--set-section` | Create or replace a named section in the body (e.g. "Design Notes") |
+| `--section-body` | Content for the section specified by `--set-section` |
 
 ### `move`
 
@@ -345,10 +358,42 @@ kanban-md move 1,2,3 todo          # batch move
 | `--next` | Advance to next status in the configured order |
 | `--prev` | Move back to previous status |
 | `--claim` | Claim task for an agent |
+| `--force` | Skip WIP limit checks and require_claim validation |
+
+When moving to a terminal status (`done`), a warning is shown if the task still has a branch or worktree associated, reminding you to clean up.
+
+### `deps`
+
+Shows dependency information for a task.
+
+```bash
+kanban-md deps 1                    # show all direct dependencies
+kanban-md deps 1 --upstream         # only tasks this one depends on
+kanban-md deps 1 --downstream       # only tasks depending on this one
+kanban-md deps 1 --transitive       # follow the full dependency chain
+```
+
+| Flag | Description |
+|------|-------------|
+| `--upstream` | Show only upstream dependencies |
+| `--downstream` | Show only downstream dependencies |
+| `--transitive` | Show entire dependency chain (default: direct only) |
+
+### `import`
+
+Bulk-creates tasks from a JSON or YAML spec file.
+
+```bash
+kanban-md import tasks.json
+kanban-md import tasks.yaml
+kanban-md import - < tasks.json
+```
+
+The input supports ref-based dependency wiring (tasks reference each other by name, resolved to IDs) and optional parent task creation.
 
 ### `handoff`
 
-Hand off a task for review. Moves to `review` status, appends a note, and optionally blocks/releases.
+Hand off a task for review. Moves to `review` status, appends a handoff note, and optionally blocks or releases the claim. The handoff is logged to the mutation log for other agents to detect.
 
 ```bash
 kanban-md handoff ID --claim NAME [--note TEXT] [--block REASON] [-t] [--release]
@@ -372,6 +417,10 @@ kanban-md delete 1,2,3 --yes       # batch delete
 ```
 
 Prompts for confirmation in interactive terminals. Use `--yes` (`-y`) to skip the prompt (required in non-interactive contexts like scripts). Batch delete always requires `--yes`.
+
+**Claim check:** Deleting a task claimed by another agent is rejected unless the claim has expired. Use `--release` first, or wait for the claim timeout.
+
+**Dependency warning:** If the task is a dependency of other tasks, a warning lists each dependent task by ID and title. The delete still proceeds (dependencies are not auto-cleaned).
 
 ### `archive`
 
@@ -540,19 +589,64 @@ In create/edit dialogs, text fields support cursor-based editing (`←/→`, `Ho
 
 ### Keyboard shortcuts
 
+#### Board view
+
 | Key | Action |
 |-----|--------|
-| `h` / `l` | Move between columns |
-| `j` / `k` | Move between tasks within a column |
-| `Enter` | View task details |
-| `c` | Create task in current column |
-| `e` | Edit selected task (same 4-step flow as create) |
-| `m` | Move task to a different status (picker dialog) |
-| `n` / `p` | Move task to next / previous status |
-| `d` | Delete task (with confirmation) |
+| `←` / `h` | Move cursor left |
+| `→` / `l` | Move cursor right |
+| `↓` / `j` | Move cursor down |
+| `↑` / `k` | Move cursor up |
+| `Enter` | Show task detail |
+| `c` | Create new task in current column |
+| `e` | Edit selected task |
+| `m` | Move task (opens status picker) |
+| `n` | Move task to next status |
+| `p` | Move task to previous status |
+| `+` / `=` | Raise priority |
+| `-` / `_` | Lower priority |
+| `d` | Delete (archive) task |
 | `r` | Refresh board |
+| `s` | Cycle sort field: priority → created → updated → title |
+| `S` | Toggle sort direction (↑/↓) |
+| `/` | Search by title, or `#12` for ID search (trailing space = exact ID match) |
 | `?` | Show help |
-| `q` / `Ctrl+C` | Quit |
+| `q` / `Esc` | Quit |
+| `Ctrl+D` | Debug screen |
+
+#### Detail view
+
+| Key | Action |
+|-----|--------|
+| `Esc` / `q` | Return to board |
+| `↓` / `j` | Scroll down |
+| `↑` / `k` | Scroll up |
+| `g` | Scroll to top |
+| `G` | Scroll to bottom |
+| `e` | Edit task |
+| `m` | Move task |
+
+#### Create / Edit wizard
+
+| Key | Action |
+|-----|--------|
+| `Tab` | Next field / step |
+| `Shift+Tab` | Previous field / step |
+| `Enter` | Newline in body; submits on single-line fields (Title, Priority, Tags) |
+| `Ctrl+Enter` (or `Ctrl+J`, `Ctrl+M`) | Submit from any step |
+| `Alt+Enter` | Submit on single-line fields; newline in body |
+| `Esc` | Cancel / go back |
+
+Steps: Title → Body → Priority → Tags.
+
+#### Move dialog
+
+| Key | Action |
+|-----|--------|
+| `↓` / `j` | Move cursor down |
+| `↑` / `k` | Move cursor up |
+| `Enter` | Confirm move to selected status |
+| `Esc` / `q` | Cancel |
 
 ## Global flags
 
@@ -652,6 +746,10 @@ Two skills are included:
 # Install skills for all detected agents (Claude Code, Codex, Cursor, OpenClaw)
 kanban-md skill install
 
+# Install for a specific agent or to a custom path
+kanban-md skill install --agent claude
+kanban-md skill install --agent custom --output ./my-skill.md
+
 # Check if installed skills are up to date
 kanban-md skill check
 
@@ -661,6 +759,21 @@ kanban-md skill update
 # Preview skill contents
 kanban-md skill show
 ```
+
+Skill flag reference:
+
+| Subcommand | Flag | Description |
+|------------|------|-------------|
+| `install` | `--agent` | Agent(s) to install for (claude, codex, cursor, openclaw, custom) |
+| `install` | `--skill` | Skill(s) to install (kanban-md, kanban-based-development) |
+| `install` | `--global` | Install to user-level (global) skill directory |
+| `install` | `--force` | Overwrite existing skills without version check |
+| `install` | `--output` | Custom output path (use with `--agent custom`) |
+| `update` | `--agent` | Agent(s) to update |
+| `update` | `--global` | Update user-level (global) skills |
+| `check` | `--agent` | Agent(s) to check |
+| `check` | `--global` | Check user-level (global) skills |
+| `show` | `--skill` | Skill to preview (kanban-md, kanban-based-development) |
 
 Skills are versioned to match the CLI. When you upgrade kanban-md, `skill check` tells you if your installed skills are outdated, and `skill update` brings them in sync.
 
