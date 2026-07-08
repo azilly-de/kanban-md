@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -16,8 +18,9 @@ const fileMode = 0o600
 
 // Sentinel errors.
 var (
-	ErrNotFound = errors.New("no kanban board found (run 'kanban-md init' to create one)")
-	ErrInvalid  = errors.New("invalid config")
+	ErrNotFound         = errors.New("no kanban board found (run 'kanban-md init' to create one)")
+	ErrInvalid          = errors.New("invalid config")
+	ageThresholdColorRe = regexp.MustCompile(`^\d{1,3}$`)
 )
 
 // Config represents the kanban board configuration.
@@ -273,6 +276,13 @@ func (c *Config) validateTUI() error {
 		}
 		if at.Color == "" {
 			return fmt.Errorf("%w: tui.age_thresholds[%d].color is required", ErrInvalid, i)
+		}
+		if !ageThresholdColorRe.MatchString(at.Color) {
+			return fmt.Errorf("%w: tui.age_thresholds[%d].color %q: must be an ANSI 256 color code (0-255)", ErrInvalid, i, at.Color)
+		}
+		v, _ := strconv.Atoi(at.Color)
+		if v < 0 || v > 255 {
+			return fmt.Errorf("%w: tui.age_thresholds[%d].color %q: must be between 0 and 255", ErrInvalid, i, at.Color)
 		}
 	}
 	return nil

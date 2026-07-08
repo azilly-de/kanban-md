@@ -449,6 +449,48 @@ next_id: 1
 	}
 }
 
+// --- AgeThreshold Color Validation ---
+
+func TestValidate_InvalidAgeThresholdColor(t *testing.T) {
+	cfg := NewDefault("Test")
+	cfg.TUI.AgeThresholds = []AgeThreshold{
+		{After: "1h", Color: "foobar"},
+	}
+	err := cfg.Validate()
+	if err == nil {
+		t.Fatal("expected error for invalid color")
+	}
+	if !containsStr(err.Error(), "must be an ANSI 256 color code") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestValidate_AgeThresholdColorOutOfRange(t *testing.T) {
+	cfg := NewDefault("Test")
+	cfg.TUI.AgeThresholds = []AgeThreshold{
+		{After: "1h", Color: "999"},
+	}
+	err := cfg.Validate()
+	if err == nil {
+		t.Fatal("expected error for out-of-range color")
+	}
+	if !containsStr(err.Error(), "must be between 0 and 255") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestValidate_ValidAgeThresholdColor(t *testing.T) {
+	cfg := NewDefault("Test")
+	cfg.TUI.AgeThresholds = []AgeThreshold{
+		{After: "1h", Color: "196"},
+		{After: "24h", Color: "226"},
+		{After: "168h", Color: "34"},
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
 // containsStr is a simple substring check for error messages.
 func containsStr(s, substr string) bool {
 	return len(s) >= len(substr) && searchSubstring(s, substr)
