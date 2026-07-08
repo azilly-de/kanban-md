@@ -14,6 +14,7 @@ import (
 
 	"github.com/antopolskiy/kanban-md/internal/clierr"
 	"github.com/antopolskiy/kanban-md/internal/config"
+	"github.com/antopolskiy/kanban-md/internal/date"
 	"github.com/antopolskiy/kanban-md/internal/filelock"
 	"github.com/antopolskiy/kanban-md/internal/output"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -31,6 +32,7 @@ type importParent struct {
 	Tags     []string `json:"tags,omitempty" yaml:"tags,omitempty"`
 	Status   string   `json:"status,omitempty" yaml:"status,omitempty"`
 	Body     string   `json:"body,omitempty" yaml:"body,omitempty"`
+	Class    string   `json:"class,omitempty" yaml:"class,omitempty"`
 }
 
 type importTask struct {
@@ -39,9 +41,13 @@ type importTask struct {
 	Priority  string   `json:"priority,omitempty" yaml:"priority,omitempty"`
 	Tags      []string `json:"tags,omitempty" yaml:"tags,omitempty"`
 	Body      string   `json:"body,omitempty" yaml:"body,omitempty"`
+	BodyFile  string   `json:"body_file,omitempty" yaml:"body_file,omitempty"`
 	DependsOn []string `json:"depends_on,omitempty" yaml:"depends_on,omitempty"`
 	Status    string   `json:"status,omitempty" yaml:"status,omitempty"`
 	Assignee  string   `json:"assignee,omitempty" yaml:"assignee,omitempty"`
+	Class     string   `json:"class,omitempty" yaml:"class,omitempty"`
+	Due       string   `json:"due,omitempty" yaml:"due,omitempty"`
+	Estimate  string   `json:"estimate,omitempty" yaml:"estimate,omitempty"`
 }
 
 // importResult is a single entry in the ref-to-ID mapping output.
@@ -71,10 +77,11 @@ Accepts JSON or YAML input from a file argument or stdin (use "-" for stdin).`,
 }
 
 func init() {
+	importCmd.Flags().Bool("dry-run", false, "parse and validate the spec without creating tasks")
 	rootCmd.AddCommand(importCmd)
 }
 
-func runImport(_ *cobra.Command, args []string) error {
+func runImport(cmd *cobra.Command, args []string) error {
 	data, err := readImportInput(args)
 	if err != nil {
 		return err
@@ -87,6 +94,18 @@ func runImport(_ *cobra.Command, args []string) error {
 
 	if err = validateImportSpec(spec); err != nil {
 		return err
+	}
+
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+	if dryRun {
+		output.Messagef(os.Stdout, "Dry-run: spec is valid, would create %d tasks", len(spec.Tasks))
+		if spec.Parent != nil {
+			output.Messagef(os.Stdout, "  parent: %s", spec.Parent.Title)
+		}
+		for _, t := range spec.Tasks {
+			output.Messagef(os.Stdout, "  %s -> %s", t.Ref, t.Title)
+		}
+		return nil
 	}
 
 	dir, err := resolveDir()
@@ -156,6 +175,12 @@ func createImportParent(cfg *config.Config, p *importParent, now time.Time) (int
 	}
 	if p.Body != "" {
 		pt.Body = p.Body
+	}
+	if p.Class != "" {
+		if err := task.ValidateClass(p.Class, cfg.ClassNames()); err != nil {
+			return 0, fmt.Errorf("parent: %w", err)
+		}
+		pt.Class = p.Class
 	}
 
 	slug := task.GenerateSlug(pt.Title)
@@ -244,9 +269,31 @@ func applyImportTaskFields(t *task.Task, st *importTask, cfg *config.Config) err
 	}
 	if st.Body != "" {
 		t.Body = st.Body
+	} else if st.BodyFile != "" {
+		bodyData, err := os.ReadFile(st.BodyFile)
+		if err != nil {
+			return fmt.Errorf("task %q: reading body_file %q: %w", st.Ref, st.BodyFile, err)
+		}
+		t.Body = string(bodyData)
 	}
 	if st.Assignee != "" {
 		t.Assignee = st.Assignee
+	}
+	if st.Class != "" {
+		if err := task.ValidateClass(st.Class, cfg.ClassNames()); err != nil {
+			return fmt.Errorf("task %q: %w", st.Ref, err)
+		}
+		t.Class = st.Class
+	}
+	if st.Due != "" {
+		d, err := date.Parse(st.Due)
+		if err != nil {
+			return fmt.Errorf("task %q: invalid due date %q: %w", st.Ref, st.Due, err)
+		}
+		t.Due = &d
+	}
+	if st.Estimate != "" {
+		t.Estimate = st.Estimate
 	}
 	return nil
 }

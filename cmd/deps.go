@@ -84,6 +84,17 @@ func outputDepsTable(result *board.DepsOutput, direction board.DepDirection) {
 	fmt.Fprintf(os.Stdout, "Dependencies for task #%d: %s\n", result.TaskID, result.TaskTitle)
 	fmt.Fprintln(os.Stdout, strings.Repeat("─", 50)) //nolint:mnd // separator width
 
+	if result.Parent != nil {
+		fmt.Fprintf(os.Stdout, "\nParent:\n  #%-4d [%-12s] %s\n", result.Parent.ID, result.Parent.Status, result.Parent.Title)
+	}
+
+	if len(result.Children) > 0 {
+		fmt.Fprintln(os.Stdout, "\nChildren:")
+		for _, c := range result.Children {
+			fmt.Fprintf(os.Stdout, "  #%-4d [%-12s] %s\n", c.ID, c.Status, c.Title)
+		}
+	}
+
 	if direction == board.DepBoth || direction == board.DepUpstream {
 		fmt.Fprintln(os.Stdout, "\nUpstream (this task depends on):")
 		if len(result.Upstream) == 0 {
@@ -109,6 +120,17 @@ func outputDepsTable(result *board.DepsOutput, direction board.DepDirection) {
 
 func outputDepsCompact(result *board.DepsOutput, direction board.DepDirection) {
 	fmt.Fprintf(os.Stdout, "#%d %s\n", result.TaskID, result.TaskTitle)
+
+	if result.Parent != nil {
+		fmt.Fprintf(os.Stdout, "  parent: #%d[%s]\n", result.Parent.ID, result.Parent.Status)
+	}
+	if len(result.Children) > 0 {
+		ids := make([]string, len(result.Children))
+		for i, c := range result.Children {
+			ids[i] = fmt.Sprintf("#%d[%s]", c.ID, c.Status)
+		}
+		fmt.Fprintf(os.Stdout, "  children: %s\n", strings.Join(ids, " "))
+	}
 
 	if direction == board.DepBoth || direction == board.DepUpstream {
 		if len(result.Upstream) == 0 {

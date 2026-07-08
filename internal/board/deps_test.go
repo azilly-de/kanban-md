@@ -11,11 +11,13 @@ func makeDepsTasks() []*task.Task {
 	//   1 -> 2 -> 4
 	//   1 -> 3 -> 4
 	//   5 (isolated)
+	p2 := 1
+	p4 := 2
 	return []*task.Task{
 		{ID: 1, Title: "Task 1", Status: "done"},
-		{ID: 2, Title: "Task 2", Status: "in-progress", DependsOn: []int{1}},
+		{ID: 2, Title: "Task 2", Status: "in-progress", DependsOn: []int{1}, Parent: &p2},
 		{ID: 3, Title: "Task 3", Status: "todo", DependsOn: []int{1}},
-		{ID: 4, Title: "Task 4", Status: "backlog", DependsOn: []int{2, 3}},
+		{ID: 4, Title: "Task 4", Status: "backlog", DependsOn: []int{2, 3}, Parent: &p4},
 		{ID: 5, Title: "Task 5", Status: "backlog"},
 	}
 }
@@ -114,6 +116,39 @@ func TestDepsIsolatedTask(t *testing.T) {
 	}
 	if len(result.Downstream) != 0 {
 		t.Errorf("downstream = %v, want empty", result.Downstream)
+	}
+}
+
+func TestDepsParentRelationship(t *testing.T) {
+	tasks := makeDepsTasks()
+	result := Deps(tasks, 2, DepBoth, false)
+
+	if result.Parent == nil {
+		t.Fatal("expected parent for task 2")
+	}
+	if result.Parent.ID != 1 {
+		t.Errorf("parent ID = %d, want 1", result.Parent.ID)
+	}
+	if len(result.Children) != 1 || result.Children[0].ID != 4 {
+		t.Errorf("children = %v, want [#4]", result.Children)
+	}
+}
+
+func TestDepsNoParentForRootTask(t *testing.T) {
+	tasks := makeDepsTasks()
+	result := Deps(tasks, 1, DepBoth, false)
+
+	if result.Parent != nil {
+		t.Errorf("expected nil parent for root task, got #%d", result.Parent.ID)
+	}
+}
+
+func TestDepsNoChildrenForLeafTask(t *testing.T) {
+	tasks := makeDepsTasks()
+	result := Deps(tasks, 5, DepBoth, false)
+
+	if len(result.Children) != 0 {
+		t.Errorf("expected no children for isolated task, got %v", result.Children)
 	}
 }
 

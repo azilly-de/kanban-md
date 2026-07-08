@@ -247,13 +247,23 @@ func TestREADMEDocumentsAllCommands(t *testing.T) {
 	}
 
 	// Config example must show current schema version.
-	if !strings.Contains(readme, "version: 3") {
-		t.Error("README config example still shows old version (should be version: 3)")
+	if !strings.Contains(readme, "version: 10") {
+		t.Error("README config example still shows old version (should be version: 10)")
 	}
 
-	// Config example must mention wip_limits.
-	if !strings.Contains(readme, "wip_limits") {
-		t.Error("README config example missing wip_limits field")
+	// Config example must mention statuses as objects (v10+ format).
+	if !strings.Contains(readme, "status: backlog") {
+		t.Error("README config example missing status field in status object")
+	}
+
+	// Config example must mention show_duration.
+	if !strings.Contains(readme, "show_duration") {
+		t.Error("README config example missing show_duration field")
+	}
+
+	// Config example must mention tui section.
+	if !strings.Contains(readme, "tui:") {
+		t.Error("README config example missing tui section")
 	}
 }
 

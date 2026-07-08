@@ -29,6 +29,8 @@ type DepsOutput struct {
 	TaskTitle  string       `json:"task_title"`
 	Upstream   []*DepResult `json:"upstream,omitempty"`
 	Downstream []*DepResult `json:"downstream,omitempty"`
+	Parent     *DepResult   `json:"parent,omitempty"`
+	Children   []*DepResult `json:"children,omitempty"`
 }
 
 // Deps computes upstream and/or downstream dependencies for a given task.
@@ -43,6 +45,20 @@ func Deps(allTasks []*task.Task, targetID int, direction DepDirection, transitiv
 	out := &DepsOutput{
 		TaskID:    targetID,
 		TaskTitle: target.Title,
+	}
+
+	// Populate parent relationship.
+	if target.Parent != nil {
+		if p, ok := byID[*target.Parent]; ok {
+			out.Parent = &DepResult{ID: p.ID, Title: p.Title, Status: p.Status}
+		}
+	}
+
+	// Populate children (tasks whose parent field points to this task).
+	for _, t := range allTasks {
+		if t.Parent != nil && *t.Parent == targetID {
+			out.Children = append(out.Children, &DepResult{ID: t.ID, Title: t.Title, Status: t.Status})
+		}
 	}
 
 	if direction == DepBoth || direction == DepUpstream {
