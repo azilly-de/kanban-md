@@ -337,8 +337,24 @@ func wrapLinesCap(maxLines int) int {
 
 func (b *Board) renderStatusBar() string {
 	total := len(b.tasks)
-	status := fmt.Sprintf(" %s | %d tasks | ←↓↑→:nav c:create e:edit m:move n/p:status +/-:priority d:del ?:help q:quit",
-		b.cfg.Board.Name, total)
+
+	// Sort indicator.
+	sortArrow := sortDesc
+	if !b.sortReverse {
+		sortArrow = sortAsc
+	}
+	sortInfo := fmt.Sprintf("s:%s%s", b.sortField, sortArrow)
+
+	// Filter indicator.
+	var parts []string
+	parts = append(parts, sortInfo)
+	if b.filterQuery != "" {
+		parts = append(parts, `filter:"`+b.filterQuery+`"`)
+	}
+	info := strings.Join(parts, "  ")
+
+	status := fmt.Sprintf(" %s | %s | %d tasks | s:sort S:reverse /:search ?:help q:quit",
+		b.cfg.Board.Name, info, total)
 	status = truncate(status, b.width)
 
 	if b.err != nil {
@@ -347,6 +363,14 @@ func (b *Board) renderStatusBar() string {
 	}
 
 	return statusBarStyle.Render(status)
+}
+
+func (b *Board) renderSearchBar() string {
+	content := lipgloss.NewStyle().Bold(true).Render("Search") + "\n\n" +
+		b.searchInput.View() + "\n\n" +
+		dimStyle.Render("enter:keep filter  esc:clear filter")
+
+	return dialogStyle.Render(content)
 }
 
 func (b *Board) viewDetail() string {
@@ -568,6 +592,9 @@ func (b *Board) viewHelp() string {
 		{"-/_", "Lower task priority"},
 		{"d", "Delete task"},
 		{"r", "Refresh board"},
+		{"s", "Cycle sort field"},
+		{"S", "Toggle sort direction"},
+		{"/", "Search by title, or by ID with #12 (trailing space = exact)"},
 		{"?", "Show this help"},
 		{"esc/q", "Quit"},
 		{"ctrl+c", "Force quit"},

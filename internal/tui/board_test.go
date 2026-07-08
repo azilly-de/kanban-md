@@ -403,8 +403,8 @@ func TestBoard_StatusBarShowsPriorityHint(t *testing.T) {
 
 	v := b.View().Content
 
-	if !containsStr(v, "+/-:priority") {
-		t.Error("expected status bar to contain +/-:priority hint")
+	if !containsStr(v, "s:priority↓") {
+		t.Error("expected status bar to contain sort indicator")
 	}
 }
 
@@ -1687,8 +1687,8 @@ func TestBoard_DeleteTaskFileGone(t *testing.T) {
 	b = sendKey(b, "y")
 	v := b.View().Content
 
-	if !containsStr(v, "finding task") {
-		t.Error("expected 'finding task' error in view after file was removed")
+	if !containsStr(v, "deleting task") {
+		t.Error("expected delete error in view after file was removed")
 	}
 }
 

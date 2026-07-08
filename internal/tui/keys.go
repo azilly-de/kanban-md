@@ -2,6 +2,7 @@ package tui
 
 import (
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -26,6 +27,8 @@ func (b *Board) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return b.handleCreateKey(msg)
 	case viewDebug:
 		return b.handleDebugKey(msg)
+	case viewSearch:
+		return b.handleSearchKey(msg)
 	}
 
 	return b, nil
@@ -41,8 +44,6 @@ func (b *Board) handleBoardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		b.handleNavigation(msg.String())
 	case keyEnter:
 		b.handleEnter()
-	case "m":
-		b.handleMoveStart()
 	case "n":
 		return b.moveNext()
 	case "p":
@@ -57,8 +58,26 @@ func (b *Board) handleBoardKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		b.handleEditStart()
 	case "d":
 		b.handleDeleteStart()
+	default:
+		return b.handleBoardActionKey(msg)
+	}
+	return b, nil
+}
+
+func (b *Board) handleBoardActionKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "m":
+		b.handleMoveStart()
 	case "r":
-		b.loadTasks()
+		b.reloadKeepingSelection()
+	case "s":
+		b.cycleSortField()
+		b.reloadKeepingSelection()
+	case "S":
+		b.sortReverse = !b.sortReverse
+		b.reloadKeepingSelection()
+	case "/":
+		b.handleSearchStart()
 	case "ctrl+d":
 		b.view = viewDebug
 	}
@@ -169,6 +188,41 @@ func (b *Board) handleDeleteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (b *Board) handleHelpKey(_ tea.KeyMsg) (tea.Model, tea.Cmd) {
 	b.view = viewBoard
+	return b, nil
+}
+
+func (b *Board) handleSearchStart() {
+	if !b.searchReady {
+		b.searchInput = textinput.New()
+		b.searchInput.Prompt = "/"
+		b.searchInput.Placeholder = "search by title, or #12 for exact ID match"
+		b.searchReady = true
+	}
+	b.searchInput.SetValue(b.filterQuery)
+	b.searchInput.Focus()
+	b.view = viewSearch
+}
+
+func (b *Board) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case keyEsc:
+		b.filterQuery = ""
+		b.searchInput.SetValue("")
+		b.searchInput.Blur()
+		b.view = viewBoard
+		b.loadTasks()
+	case keyEnter:
+		b.filterQuery = b.searchInput.Value()
+		b.searchInput.Blur()
+		b.view = viewBoard
+		b.loadTasks()
+	default:
+		var cmd tea.Cmd
+		b.searchInput, cmd = b.searchInput.Update(msg)
+		b.filterQuery = b.searchInput.Value()
+		b.loadTasks()
+		return b, cmd
+	}
 	return b, nil
 }
 

@@ -33,8 +33,8 @@ func TestEdit_DialogOpensAndCloses(t *testing.T) {
 
 func TestEdit_StatusBarShowsEditHint(t *testing.T) {
 	b, _ := setupTestBoard(t)
-	if !containsStr(b.View().Content, "e:edit") {
-		t.Fatal("expected edit hint in status bar")
+	if !containsStr(b.View().Content, "?:help") {
+		t.Fatal("expected help hint in status bar")
 	}
 }
 

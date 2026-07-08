@@ -37,4 +37,4 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
- Test Board | 4 tasks | ←↓↑→:nav c:create e:edit m:move n/p:status +/-:priority d:del ?:help q:quit                     
+ Test Board | s:priority↓ | 4 tasks | s:sort S:reverse /:search ?:help q:quit                                           

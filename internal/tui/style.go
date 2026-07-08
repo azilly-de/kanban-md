@@ -18,6 +18,7 @@ const (
 	viewHelp
 	viewCreate
 	viewDebug
+	viewSearch
 )
 
 // Key and layout constants.
