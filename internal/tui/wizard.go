@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -334,40 +333,27 @@ func (b *Board) executeEdit() (tea.Model, tea.Cmd) {
 		return b, nil
 	}
 
-	path, err := task.FindByID(b.cfg.TasksPath(), b.createEditID)
-	if err != nil {
-		b.err = fmt.Errorf("finding task #%d: %w", b.createEditID, err)
-		b.resetCreateState()
-		b.view = viewBoard
-		return b, nil
-	}
+	body := strings.TrimSpace(b.createBodyInput.Value())
+	priority := b.selectedCreatePriority()
+	tags := parseTagsCSV(b.createTagsInput.Value())
+	editID := b.createEditID
 
-	tk, err := task.Read(path)
-	if err != nil {
-		b.err = fmt.Errorf("reading task #%d: %w", b.createEditID, err)
-		b.resetCreateState()
-		b.view = viewBoard
-		return b, nil
-	}
+	_, editErr := board.Edit(b.cfg, editID, tuiClaimant(), false,
+		func(t *task.Task) (bool, error) {
+			t.Title = title
+			t.Body = body
+			t.Priority = priority
+			t.Tags = tags
+			return true, nil
+		}, b.now())
 
-	oldTitle := tk.Title
-	tk.Title = title
-	tk.Body = strings.TrimSpace(b.createBodyInput.Value())
-	tk.Priority = b.selectedCreatePriority()
-	tk.Tags = parseTagsCSV(b.createTagsInput.Value())
-	tk.Updated = b.now()
-
-	if _, err := writeTaskAndRename(path, tk, oldTitle); err != nil {
-		b.err = fmt.Errorf("editing task #%d: %w", b.createEditID, err)
-	} else {
-		board.LogMutation(b.cfg.Dir(), "edit", tk.ID, tk.Title)
-	}
-
-	taskID := b.createEditID
 	b.resetCreateState()
 	b.view = viewBoard
 	b.loadTasks()
-	b.selectTaskByID(taskID)
+	if editErr != nil {
+		b.err = fmt.Errorf("editing task #%d: %w", editID, editErr)
+	}
+	b.selectTaskByID(editID)
 	return b, nil
 }
 
@@ -388,27 +374,6 @@ func parseTagsCSV(raw string) []string {
 		}
 	}
 	return tags
-}
-
-func writeTaskAndRename(path string, t *task.Task, oldTitle string) (string, error) {
-	newPath := path
-	if t.Title != oldTitle {
-		slug := task.GenerateSlug(t.Title)
-		filename := task.GenerateFilename(t.ID, slug)
-		newPath = filepath.Join(filepath.Dir(path), filename)
-	}
-
-	if err := task.Write(newPath, t); err != nil {
-		return "", fmt.Errorf("writing task: %w", err)
-	}
-
-	if newPath != path {
-		if err := os.Remove(path); err != nil {
-			return "", fmt.Errorf("removing old file: %w", err)
-		}
-	}
-
-	return newPath, nil
 }
 
 func (b *Board) selectTaskByID(id int) {

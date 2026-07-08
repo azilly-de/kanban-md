@@ -3,6 +3,9 @@ package tui
 
 import (
 	"fmt"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
@@ -29,6 +32,16 @@ type Board struct {
 	// are removed from the board view.
 	hideEmptyColumns bool
 	now              func() time.Time // clock for duration display; defaults to time.Now
+
+	// Sort state.
+	// Default sort is by priority (descending, so high priority at top).
+	sortField   string
+	sortReverse bool
+
+	// Search/filter state.
+	filterQuery string
+	searchInput textinput.Model
+	searchReady bool
 
 	// Detail view.
 	detailTask      *task.Task
@@ -67,6 +80,8 @@ func NewBoard(cfg *config.Config) *Board {
 		cfg:              cfg,
 		now:              time.Now,
 		hideEmptyColumns: cfg.TUI.HideEmptyColumns,
+		sortField:        "priority",
+		sortReverse:      true,
 	}
 	b.loadTasks()
 	return b
@@ -129,6 +144,8 @@ func (b *Board) View() tea.View {
 		content = b.viewHelp()
 	case viewCreate:
 		content = b.viewCreateDialog()
+	case viewSearch:
+		content = b.renderSearchBar()
 	case viewDebug:
 		content = b.viewDebugScreen()
 	default:
@@ -148,39 +165,39 @@ func (b *Board) loadTasks() {
 	}
 	b.err = nil
 
-	// Filter out archived tasks from TUI display.
-	var visibleTasks []*task.Task
+	// Filter by search query.
+	var filtered []*task.Task
 	for _, t := range tasks {
-		if !b.cfg.IsArchivedStatus(t.Status) {
-			visibleTasks = append(visibleTasks, t)
+		if !b.cfg.IsArchivedStatus(t.Status) && matchesFilter(t, b.filterQuery) {
+			filtered = append(filtered, t)
 		}
 	}
-	b.tasks = visibleTasks
 
-	// Sort by ID first so that the stable priority sort preserves ID order for ties.
-	board.Sort(visibleTasks, "id", false, b.cfg)
-	// Sort tasks by priority (higher priority first).
-	board.Sort(visibleTasks, "priority", true, b.cfg)
+	// Sort by ID first so that stable sort on field preserves ID order for ties.
+	board.Sort(filtered, "id", false, b.cfg)
+	// Sort by the active sort field.
+	board.Sort(filtered, b.sortField, b.sortReverse, b.cfg)
+	b.tasks = filtered
 
 	// Build columns from board statuses (excludes archived).
 	displayStatuses := b.cfg.BoardStatuses()
 	if b.hideEmptyColumns {
 		counts := make(map[string]int, len(displayStatuses))
-		for _, t := range visibleTasks {
+		for _, t := range filtered {
 			counts[t.Status]++
 		}
 
-		filtered := make([]string, 0, len(displayStatuses))
+		filteredStatuses := make([]string, 0, len(displayStatuses))
 		for _, status := range displayStatuses {
 			if counts[status] > 0 {
-				filtered = append(filtered, status)
+				filteredStatuses = append(filteredStatuses, status)
 			}
 		}
 
 		// Keep all columns when the board has no visible tasks so empty boards
 		// still render and allow creating new tasks.
-		if len(filtered) > 0 {
-			displayStatuses = filtered
+		if len(filteredStatuses) > 0 {
+			displayStatuses = filteredStatuses
 		}
 	}
 
@@ -189,7 +206,7 @@ func (b *Board) loadTasks() {
 		b.columns[i] = column{status: status}
 	}
 
-	for _, t := range visibleTasks {
+	for _, t := range filtered {
 		for i := range b.columns {
 			if b.columns[i].status == t.Status {
 				b.columns[i].tasks = append(b.columns[i].tasks, t)
@@ -350,57 +367,35 @@ func (b *Board) executeMove(targetStatus string) (tea.Model, tea.Cmd) {
 		return b, nil
 	}
 
-	if t.Status == targetStatus {
-		b.view = viewBoard
-		return b, nil
+	params := board.MoveParams{
+		ID:        t.ID,
+		NewStatus: targetStatus,
 	}
 
-	oldStatus := t.Status
-	t.Status = targetStatus
-	task.UpdateTimestamps(t, oldStatus, targetStatus, b.cfg)
-
-	if err := task.Write(t.File, t); err != nil {
-		b.err = fmt.Errorf("moving task #%d: %w", t.ID, err)
-		t.Status = oldStatus // revert
-	} else {
-		board.LogMutation(b.cfg.Dir(), "move", t.ID, oldStatus+" -> "+targetStatus)
+	// Auto-claim with hostname when moving to a require_claim status.
+	if b.cfg.StatusRequiresClaim(targetStatus) {
+		params.Claimant = tuiClaimant()
+		params.SetClaim = true
 	}
+
+	_, err := board.Move(b.cfg, params, b.now())
 
 	b.view = viewBoard
 	b.loadTasks()
+	if err != nil {
+		b.err = fmt.Errorf("moving task #%d: %w", t.ID, err)
+	}
 	return b, nil
 }
 
 func (b *Board) executeDelete() (tea.Model, tea.Cmd) {
-	path, err := task.FindByID(b.cfg.TasksPath(), b.deleteID)
-	if err != nil {
-		b.err = fmt.Errorf("finding task #%d: %w", b.deleteID, err)
-		b.view = viewBoard
-		return b, nil
-	}
-
-	t, err := task.Read(path)
-	if err != nil {
-		b.err = fmt.Errorf("reading task #%d: %w", b.deleteID, err)
-		b.view = viewBoard
-		return b, nil
-	}
-
-	if t.Status != config.ArchivedStatus {
-		oldStatus := t.Status
-		t.Status = config.ArchivedStatus
-		task.UpdateTimestamps(t, oldStatus, t.Status, b.cfg)
-		t.Updated = b.now()
-	}
-
-	if err := task.Write(path, t); err != nil {
-		b.err = fmt.Errorf("archiving task #%d: %w", b.deleteID, err)
-	} else {
-		board.LogMutation(b.cfg.Dir(), "delete", b.deleteID, b.deleteTitle)
-	}
+	_, err := board.Delete(b.cfg, b.deleteID, tuiClaimant(), b.now())
 
 	b.view = viewBoard
 	b.loadTasks()
+	if err != nil {
+		b.err = fmt.Errorf("deleting task #%d: %w", b.deleteID, err)
+	}
 	return b, nil
 }
 
@@ -411,6 +406,76 @@ func (b *Board) WatchPaths() []string {
 		paths = append(paths, b.cfg.Dir())
 	}
 	return paths
+}
+
+// sortFields defines the cycle order for the `s` key in TUI.
+var sortFields = []string{"priority", "created", "updated", "title"}
+
+const (
+	sortAsc  = "↑"
+	sortDesc = "↓"
+)
+
+// tuiClaimant returns a claimant identifier for TUI operations.
+// Uses the hostname to auto-claim tasks when require_claim is set,
+// since the TUI is for interactive human use (not multi-agent coordination).
+func tuiClaimant() string {
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		return "tui"
+	}
+	return "tui@" + host
+}
+
+// matchesFilter checks whether a task matches the current search query.
+// Queries starting with "#" search by task ID; others search by title (case-insensitive).
+func matchesFilter(t *task.Task, query string) bool {
+	if query == "" {
+		return true
+	}
+
+	if strings.HasPrefix(query, "#") {
+		rest := query[1:]
+		exact := strings.HasSuffix(rest, " ")
+		digits := strings.TrimSpace(rest)
+		if digits == "" {
+			return true
+		}
+		id := strconv.Itoa(t.ID)
+		if exact {
+			return id == digits
+		}
+		return strings.HasPrefix(id, digits)
+	}
+
+	needle := strings.TrimSpace(strings.ToLower(query))
+	if needle == "" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(t.Title), needle)
+}
+
+// cycleSortField advances to the next field in sortFields.
+func (b *Board) cycleSortField() {
+	for i, f := range sortFields {
+		if b.sortField == f {
+			b.sortField = sortFields[(i+1)%len(sortFields)]
+			return
+		}
+	}
+	b.sortField = sortFields[0]
+}
+
+// reloadKeepingSelection reloads tasks while trying to preserve the current selection.
+func (b *Board) reloadKeepingSelection() {
+	savedID := -1
+	if t := b.selectedTask(); t != nil {
+		savedID = t.ID
+	}
+	b.loadTasks()
+	if savedID >= 0 {
+		b.selectTaskByID(savedID)
+	}
 }
 
 // --- Messages ---
