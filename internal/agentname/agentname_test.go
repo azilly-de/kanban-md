@@ -1,6 +1,7 @@
 package agentname
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -61,6 +62,63 @@ func TestEmbeddedWords_AllValid(t *testing.T) {
 		if !isValidWord(w) {
 			t.Errorf("embedded word %q is not valid (4-8 lowercase letters)", w)
 		}
+	}
+}
+
+func TestReadDictFile_ValidWords(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/words"
+	content := "calm\nstorm\nbirch\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	orig := dictPath
+	dictPath = path
+	t.Cleanup(func() { dictPath = orig })
+
+	words, err := readDictFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(words) != 3 {
+		t.Fatalf("got %d words, want 3", len(words))
+	}
+	if words[0] != "calm" || words[1] != "storm" || words[2] != "birch" {
+		t.Errorf("words = %v, want [calm storm birch]", words)
+	}
+}
+
+func TestReadDictFile_FiltersInvalidWords(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/words"
+	content := "a\nab\nabc\ncalm\nwonderful\ntest1\nHello\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	orig := dictPath
+	dictPath = path
+	t.Cleanup(func() { dictPath = orig })
+
+	words, err := readDictFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only "calm" should pass (4-8 lowercase letters).
+	if len(words) != 1 || words[0] != "calm" {
+		t.Errorf("words = %v, want [calm]", words)
+	}
+}
+
+func TestReadDictFile_NonexistentFile(t *testing.T) {
+	orig := dictPath
+	dictPath = "/nonexistent/dict/words"
+	t.Cleanup(func() { dictPath = orig })
+
+	_, err := readDictFile()
+	if err == nil {
+		t.Fatal("expected error for nonexistent file")
 	}
 }
 
