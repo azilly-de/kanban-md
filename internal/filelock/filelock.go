@@ -2,7 +2,14 @@
 // concurrent access to shared resources (e.g., config files).
 package filelock
 
-import "os"
+import (
+	"errors"
+	"os"
+)
+
+// ErrLockTimeout is returned by LockWithTimeout when the lock cannot be
+// acquired within the specified duration.
+var ErrLockTimeout = errors.New("file lock timeout")
 
 const lockFileMode = 0o600
 
@@ -23,6 +30,10 @@ func Lock(path string) (unlock func() error, err error) {
 		return nil, err
 	}
 
+	return unlockCloser(f), nil
+}
+
+func unlockCloser(f *os.File) func() error {
 	return func() error {
 		unlockErr := unlockFile(f)
 		closeErr := f.Close()
@@ -30,5 +41,5 @@ func Lock(path string) (unlock func() error, err error) {
 			return unlockErr
 		}
 		return closeErr
-	}, nil
+	}
 }
