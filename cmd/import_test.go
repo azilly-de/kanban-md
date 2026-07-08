@@ -78,6 +78,19 @@ func TestValidateImportSpec_UnknownDepRef(t *testing.T) {
 	}
 }
 
+func TestValidateImportSpec_RefOrdering(t *testing.T) {
+	err := validateImportSpec(&importSpec{
+		Tasks: []importTask{
+			{Ref: "A", Title: "Task A"},
+			{Ref: "B", Title: "Task B", DependsOn: []string{"C"}},
+			{Ref: "C", Title: "Task C"},
+		},
+	})
+	if err == nil {
+		t.Fatal("expected error for ref used before declaration")
+	}
+}
+
 func TestValidateImportSpec_Valid(t *testing.T) {
 	err := validateImportSpec(&importSpec{
 		Parent: &importParent{Title: "Parent"},

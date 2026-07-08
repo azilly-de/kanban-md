@@ -98,6 +98,100 @@ func TestWriteNoBody(t *testing.T) {
 	}
 }
 
+func TestWriteAndRename_SameTitle(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "001-same-title.md")
+	task := &Task{
+		ID:       1,
+		Title:    "same title",
+		Status:   "todo",
+		Priority: "medium",
+		Created:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		Updated:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+	if err := Write(path, task); err != nil {
+		t.Fatal(err)
+	}
+
+	newPath, err := WriteAndRename(path, task, "same title")
+	if err != nil {
+		t.Fatalf("WriteAndRename() error: %v", err)
+	}
+	if newPath != path {
+		t.Errorf("newPath = %q, want %q (same title should not rename)", newPath, path)
+	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		t.Error("original file should still exist when title is unchanged")
+	}
+}
+
+func TestWriteAndRename_DifferentTitle(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "001-old-title.md")
+	task := &Task{
+		ID:       1,
+		Title:    "new-title",
+		Status:   "todo",
+		Priority: "medium",
+		Created:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		Updated:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+	if err := Write(path, task); err != nil {
+		t.Fatal(err)
+	}
+
+	newPath, err := WriteAndRename(path, task, "old-title")
+	if err != nil {
+		t.Fatalf("WriteAndRename() error: %v", err)
+	}
+
+	expected := filepath.Join(dir, "001-new-title.md")
+	if newPath != expected {
+		t.Errorf("newPath = %q, want %q", newPath, expected)
+	}
+	if _, err := os.Stat(newPath); os.IsNotExist(err) {
+		t.Error("new file should exist after rename")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("old file should be removed after rename")
+	}
+}
+
+func TestWriteAndRename_RemoveOldFileError(t *testing.T) {
+	dir := t.TempDir()
+	subdir := filepath.Join(dir, "testdir")
+	if err := os.Mkdir(subdir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a non-empty directory at the old file path so os.Remove fails.
+	oldPath := filepath.Join(subdir, "001-old.md")
+	if err := os.Mkdir(oldPath, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	dummyFile := filepath.Join(oldPath, "dummy")
+	if err := os.WriteFile(dummyFile, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	task := &Task{
+		ID:       1,
+		Title:    "new-title",
+		Status:   "todo",
+		Priority: "medium",
+		Created:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		Updated:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+
+	_, err := WriteAndRename(oldPath, task, "old-title")
+	if err == nil {
+		t.Fatal("expected error when os.Remove fails")
+	}
+	if !strings.Contains(err.Error(), "removing old file") {
+		t.Errorf("error = %v, want 'removing old file'", err)
+	}
+}
+
 func TestReadMissingRequiredFields(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "001-missing-fields.md")

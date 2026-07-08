@@ -222,14 +222,9 @@ func createImportTasks(cfg *config.Config, tasks []importTask, parentID *int, no
 			return nil, err
 		}
 
-		// Resolve depends_on refs to kanban IDs.
+		// Resolve depends_on refs to kanban IDs (ordering validated by validateImportSpec).
 		for _, depRef := range st.DependsOn {
-			depID, ok := refMap[depRef]
-			if !ok {
-				return nil, clierr.Newf(clierr.InvalidInput,
-					"task %q depends on unknown ref %q (refs must be declared before use)", st.Ref, depRef)
-			}
-			t.DependsOn = append(t.DependsOn, depID)
+			t.DependsOn = append(t.DependsOn, refMap[depRef])
 		}
 
 		slug := task.GenerateSlug(t.Title)
@@ -375,7 +370,6 @@ func validateImportSpec(spec *importSpec) error {
 		if refs[t.Ref] {
 			return clierr.Newf(clierr.InvalidInput, "duplicate ref %q", t.Ref)
 		}
-		refs[t.Ref] = true
 
 		if strings.TrimSpace(t.Title) == "" {
 			return clierr.Newf(clierr.InvalidInput, "task %q: title is required", t.Ref)
@@ -385,16 +379,13 @@ func validateImportSpec(spec *importSpec) error {
 			if dep == t.Ref {
 				return clierr.Newf(clierr.InvalidInput, "task %q: self-referencing dependency", t.Ref)
 			}
-		}
-	}
-
-	for _, t := range spec.Tasks {
-		for _, dep := range t.DependsOn {
 			if !refs[dep] {
 				return clierr.Newf(clierr.InvalidInput,
-					"task %q: depends_on ref %q does not match any task in the spec", t.Ref, dep)
+					"task %q: depends_on ref %q must be declared before use", t.Ref, dep)
 			}
 		}
+
+		refs[t.Ref] = true
 	}
 
 	return nil
