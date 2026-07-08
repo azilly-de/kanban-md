@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/clierr"
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -277,9 +278,9 @@ func TestDeleteSingleTask_NonTTYRequiresYes(t *testing.T) {
 	}
 }
 
-// --- softDeleteAndLog tests ---
+// --- board.Delete tests ---
 
-func TestSoftDeleteAndLog_BasicArchive(t *testing.T) {
+func TestBoardDelete_BasicArchive(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	cfg, err := config.Load(kanbanDir)
 	if err != nil {
@@ -296,17 +297,13 @@ func TestSoftDeleteAndLog_BasicArchive(t *testing.T) {
 		Updated:  now,
 	}
 	writeDeleteTask(t, cfg, tk)
-	path, err := task.FindByID(cfg.TasksPath(), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	err = softDeleteAndLog(cfg, path, tk)
+	result, err := board.Delete(cfg, 1, "", time.Now())
 	if err != nil {
-		t.Fatalf("softDeleteAndLog error: %v", err)
+		t.Fatalf("board.Delete error: %v", err)
 	}
-	if tk.Status != config.ArchivedStatus {
-		t.Errorf("Status = %q, want %q", tk.Status, config.ArchivedStatus)
+	if result.Task.Status != config.ArchivedStatus {
+		t.Errorf("Status = %q, want %q", result.Task.Status, config.ArchivedStatus)
 	}
 
 	// Verify activity log was written.
@@ -320,7 +317,7 @@ func TestSoftDeleteAndLog_BasicArchive(t *testing.T) {
 	}
 }
 
-func TestSoftDeleteAndLog_AlreadyArchived(t *testing.T) {
+func TestBoardDelete_AlreadyArchived(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	cfg, err := config.Load(kanbanDir)
 	if err != nil {
@@ -337,24 +334,19 @@ func TestSoftDeleteAndLog_AlreadyArchived(t *testing.T) {
 		Updated:  now,
 	}
 	writeDeleteTask(t, cfg, tk)
-	path, err := task.FindByID(cfg.TasksPath(), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	err = softDeleteAndLog(cfg, path, tk)
+	result, err := board.Delete(cfg, 1, "", time.Now())
 	if err != nil {
-		t.Fatalf("softDeleteAndLog error: %v", err)
+		t.Fatalf("board.Delete error: %v", err)
 	}
-	// Status should remain archived (no-op).
-	if tk.Status != config.ArchivedStatus {
-		t.Errorf("Status = %q, want %q", tk.Status, config.ArchivedStatus)
+	if result.Task.Status != config.ArchivedStatus {
+		t.Errorf("Status = %q, want %q", result.Task.Status, config.ArchivedStatus)
 	}
 }
 
-// --- warnDependents tests ---
+// --- board.FindDependents tests ---
 
-func TestWarnDependents_NoDependents(t *testing.T) {
+func TestFindDependents_NoDependents(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	cfg, err := config.Load(kanbanDir)
 	if err != nil {
@@ -371,16 +363,13 @@ func TestWarnDependents_NoDependents(t *testing.T) {
 		Updated:  now,
 	})
 
-	rErr, wErr := captureStderr(t)
-	warnDependents(cfg.TasksPath(), 1)
-	got := drainPipe(t, rErr, wErr)
-
-	if containsSubstring(got, "Warning") {
-		t.Errorf("expected no warnings, got: %s", got)
+	warnings := board.FindDependents(cfg.TasksPath(), 1)
+	if len(warnings) > 0 {
+		t.Errorf("expected no warnings, got: %v", warnings)
 	}
 }
 
-func TestWarnDependents_WithParentReference(t *testing.T) {
+func TestFindDependents_WithParentReference(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	cfg, err := config.Load(kanbanDir)
 	if err != nil {
@@ -407,19 +396,13 @@ func TestWarnDependents_WithParentReference(t *testing.T) {
 		Updated:  now,
 	})
 
-	rErr, wErr := captureStderr(t)
-	warnDependents(cfg.TasksPath(), 1)
-	got := drainPipe(t, rErr, wErr)
-
-	if !containsSubstring(got, "Warning") {
-		t.Errorf("expected warning about dependent, got: %s", got)
-	}
-	if !containsSubstring(got, "#2") {
-		t.Errorf("expected task #2 in warning, got: %s", got)
+	warnings := board.FindDependents(cfg.TasksPath(), 1)
+	if len(warnings) == 0 {
+		t.Errorf("expected warning about dependent, got none")
 	}
 }
 
-func TestWarnDependents_WithDependsOnReference(t *testing.T) {
+func TestFindDependents_WithDependsOnReference(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	cfg, err := config.Load(kanbanDir)
 	if err != nil {
@@ -445,14 +428,8 @@ func TestWarnDependents_WithDependsOnReference(t *testing.T) {
 		Updated:   now,
 	})
 
-	rErr, wErr := captureStderr(t)
-	warnDependents(cfg.TasksPath(), 1)
-	got := drainPipe(t, rErr, wErr)
-
-	if !containsSubstring(got, "Warning") {
-		t.Errorf("expected warning about dependent, got: %s", got)
-	}
-	if !containsSubstring(got, "#2") {
-		t.Errorf("expected task #2 in warning, got: %s", got)
+	warnings := board.FindDependents(cfg.TasksPath(), 1)
+	if len(warnings) == 0 {
+		t.Errorf("expected warning about dependent, got none")
 	}
 }

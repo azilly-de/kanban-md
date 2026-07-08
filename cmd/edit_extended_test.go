@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/clierr"
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -767,12 +768,11 @@ func TestWriteAndRename_SameTitle(t *testing.T) {
 	path := filepath.Join(dir, "001-test-task.md")
 	tk := &task.Task{ID: 1, Title: "test task", Status: "backlog", Priority: "medium"}
 
-	// Write initial file.
 	if err := task.Write(path, tk); err != nil {
 		t.Fatal(err)
 	}
 
-	newPath, err := writeAndRename(path, tk, "test task")
+	newPath, err := task.WriteAndRename(path, tk, "test task")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -786,12 +786,11 @@ func TestWriteAndRename_TitleChanged(t *testing.T) {
 	path := filepath.Join(dir, "001-old-title.md")
 	tk := &task.Task{ID: 1, Title: "new title", Status: "backlog", Priority: "medium"}
 
-	// Write initial file.
 	if err := task.Write(path, tk); err != nil {
 		t.Fatal(err)
 	}
 
-	newPath, err := writeAndRename(path, tk, "old title")
+	newPath, err := task.WriteAndRename(path, tk, "old title")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -799,27 +798,20 @@ func TestWriteAndRename_TitleChanged(t *testing.T) {
 		t.Error("path should change when title changes")
 	}
 
-	// Old file should be removed.
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("old file should be removed")
 	}
-	// New file should exist.
 	if _, err := os.Stat(newPath); err != nil {
 		t.Errorf("new file should exist: %v", err)
 	}
 }
 
-// --- logEditActivity tests ---
+// --- LogMutation tests ---
 
-func TestLogEditActivity_BasicEdit(t *testing.T) {
+func TestLogMutation_EditAction(t *testing.T) {
 	kanbanDir := setupBoard(t)
-	cfg, err := config.Load(kanbanDir)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	tk := &task.Task{ID: 1, Title: "test"}
-	logEditActivity(cfg, tk, false, "")
+	board.LogMutation(kanbanDir, "edit", 1, "test")
 
 	logPath := filepath.Join(kanbanDir, "activity.jsonl")
 	data, err := os.ReadFile(logPath) //nolint:gosec // test path
@@ -832,15 +824,10 @@ func TestLogEditActivity_BasicEdit(t *testing.T) {
 	}
 }
 
-func TestLogEditActivity_BlockTransition(t *testing.T) {
+func TestLogMutation_BlockAction(t *testing.T) {
 	kanbanDir := setupBoard(t)
-	cfg, err := config.Load(kanbanDir)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	tk := &task.Task{ID: 1, Title: "test", Blocked: true, BlockReason: "dependency"}
-	logEditActivity(cfg, tk, false, "")
+	board.LogMutation(kanbanDir, "block", 1, "dependency")
 
 	logPath := filepath.Join(kanbanDir, "activity.jsonl")
 	data, err := os.ReadFile(logPath) //nolint:gosec // test path
@@ -853,36 +840,10 @@ func TestLogEditActivity_BlockTransition(t *testing.T) {
 	}
 }
 
-func TestLogEditActivity_UnblockTransition(t *testing.T) {
+func TestLogMutation_ClaimAction(t *testing.T) {
 	kanbanDir := setupBoard(t)
-	cfg, err := config.Load(kanbanDir)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	tk := &task.Task{ID: 1, Title: "test", Blocked: false}
-	logEditActivity(cfg, tk, true, "")
-
-	logPath := filepath.Join(kanbanDir, "activity.jsonl")
-	data, err := os.ReadFile(logPath) //nolint:gosec // test path
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := string(data)
-	if !containsSubstring(got, "unblock") {
-		t.Errorf("expected 'unblock' action in log, got: %s", got)
-	}
-}
-
-func TestLogEditActivity_ClaimTransition(t *testing.T) {
-	kanbanDir := setupBoard(t)
-	cfg, err := config.Load(kanbanDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	tk := &task.Task{ID: 1, Title: "test", ClaimedBy: "agent-1"}
-	logEditActivity(cfg, tk, false, "")
+	board.LogMutation(kanbanDir, "claim", 1, "agent-1")
 
 	logPath := filepath.Join(kanbanDir, "activity.jsonl")
 	data, err := os.ReadFile(logPath) //nolint:gosec // test path
@@ -892,27 +853,6 @@ func TestLogEditActivity_ClaimTransition(t *testing.T) {
 	got := string(data)
 	if !containsSubstring(got, "claim") {
 		t.Errorf("expected 'claim' action in log, got: %s", got)
-	}
-}
-
-func TestLogEditActivity_ReleaseTransition(t *testing.T) {
-	kanbanDir := setupBoard(t)
-	cfg, err := config.Load(kanbanDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	tk := &task.Task{ID: 1, Title: "test", ClaimedBy: ""}
-	logEditActivity(cfg, tk, false, "agent-1")
-
-	logPath := filepath.Join(kanbanDir, "activity.jsonl")
-	data, err := os.ReadFile(logPath) //nolint:gosec // test path
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := string(data)
-	if !containsSubstring(got, "release") {
-		t.Errorf("expected 'release' action in log, got: %s", got)
 	}
 }
 

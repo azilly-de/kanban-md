@@ -80,74 +80,58 @@ func moveSingleTask(cfg *config.Config, id int, cmd *cobra.Command, args []strin
 	return nil
 }
 
-// executeMove performs the core move: find, read, resolve, wip check, write, log.
+// executeMove performs the core move by delegating to board.Move.
 // Returns (task, oldStatus, error). If the task was already at the target status
 // (idempotent), oldStatus is empty and the task is returned unchanged.
 func executeMove(cfg *config.Config, id int, cmd *cobra.Command, args []string) (*task.Task, string, error) {
+	// Pre-read task for --next/--prev resolution (board.Move does its own read).
 	path, err := task.FindByID(cfg.TasksPath(), id)
 	if err != nil {
 		return nil, "", err
 	}
-
 	t, err := task.Read(path)
 	if err != nil {
 		return nil, "", err
 	}
 
 	claimant, _ := cmd.Flags().GetString("claim")
-	if err = validateMoveClaim(cfg, t, claimant); err != nil {
-		return nil, "", err
-	}
 
 	newStatus, err := resolveTargetStatus(cmd, args, t, cfg)
 	if err != nil {
 		return nil, "", err
 	}
 
-	// Idempotent: if already at target status, succeed without writing.
+	// Idempotent: if already at target status, return early without calling board.Move.
 	if t.Status == newStatus {
 		return t, "", nil
 	}
 
-	// Enforce require_claim for target status.
-	if cfg.StatusRequiresClaim(newStatus) && claimant == "" {
-		return nil, "", task.ValidateClaimRequired(newStatus)
-	}
-
-	if err = enforceMoveWIP(cfg, t, newStatus); err != nil {
+	result, err := board.Move(cfg, board.MoveParams{
+		ID:        id,
+		NewStatus: newStatus,
+		Claimant:  claimant,
+		SetClaim:  cmd.Flags().Changed("claim"),
+	}, time.Now())
+	if err != nil {
 		return nil, "", err
 	}
 
-	// Warn when moving a blocked task.
-	if t.Blocked {
-		fmt.Fprintf(os.Stderr, "Warning: task #%d is blocked (%s)\n", t.ID, t.BlockReason)
+	// Print blocked warnings from board.Move.
+	for _, msg := range result.Warnings {
+		fmt.Fprintf(os.Stderr, "Warning: %s\n", msg)
 	}
 
-	oldStatus := t.Status
-	t.Status = newStatus
-	task.UpdateTimestamps(t, oldStatus, newStatus, cfg)
-	applyMoveClaim(cmd, t, claimant)
-	t.Updated = time.Now()
-
-	if err := task.Write(path, t); err != nil {
-		return nil, "", fmt.Errorf("writing task: %w", err)
+	// Warn about lingering worktree/branch on terminal status (CLI-specific).
+	if cfg.IsTerminalStatus(result.Task.Status) {
+		if result.Task.Worktree != "" {
+			fmt.Fprintf(os.Stderr, "Warning: task #%d still has worktree %s. Consider removing it.\n", id, result.Task.Worktree)
+		}
+		if result.Task.Branch != "" {
+			fmt.Fprintf(os.Stderr, "Warning: task #%d still has branch %s. Consider cleaning it up.\n", id, result.Task.Branch)
+		}
 	}
 
-	// Warn if moving to terminal status with worktree/branch still set.
-	if cfg.IsTerminalStatus(newStatus) && t.Worktree != "" {
-		fmt.Fprintf(os.Stderr, "Warning: task #%d still has worktree %s. Consider removing it.\n", t.ID, t.Worktree)
-	}
-	if cfg.IsTerminalStatus(newStatus) && t.Branch != "" {
-		fmt.Fprintf(os.Stderr, "Warning: task #%d still has branch %s. Consider cleaning it up.\n", t.ID, t.Branch)
-	}
-
-	logActivity(cfg, "move", id, oldStatus+" -> "+newStatus)
-	return t, oldStatus, nil
-}
-
-// validateMoveClaim checks claim ownership before allowing a move.
-func validateMoveClaim(cfg *config.Config, t *task.Task, claimant string) error {
-	return checkClaim(t, claimant, cfg.ClaimTimeoutDuration())
+	return result.Task, result.OldStatus, nil
 }
 
 // enforceMoveWIP checks WIP limits, considering class of service.
@@ -156,15 +140,6 @@ func enforceMoveWIP(cfg *config.Config, t *task.Task, newStatus string) error {
 		return enforceWIPLimitForClass(cfg, t, t.Status, newStatus)
 	}
 	return enforceWIPLimit(cfg, t.Status, newStatus)
-}
-
-// applyMoveClaim sets the claim on the task if --claim flag was provided.
-func applyMoveClaim(cmd *cobra.Command, t *task.Task, claimant string) {
-	if cmd.Flags().Changed("claim") && claimant != "" {
-		now := time.Now()
-		t.ClaimedBy = claimant
-		t.ClaimedAt = &now
-	}
 }
 
 func resolveTargetStatus(cmd *cobra.Command, args []string, t *task.Task, cfg *config.Config) (string, error) {

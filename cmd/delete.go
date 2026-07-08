@@ -80,7 +80,9 @@ func deleteSingleTask(cfg *config.Config, id int, yes bool) error {
 	}
 
 	// Warn if other tasks reference this one as a dependency or parent.
-	warnDependents(cfg.TasksPath(), t.ID)
+	for _, msg := range board.FindDependents(cfg.TasksPath(), t.ID) {
+		fmt.Fprintf(os.Stderr, "Warning: %s\n", msg)
+	}
 
 	// Require confirmation in TTY mode unless --yes.
 	if !yes {
@@ -98,7 +100,7 @@ func deleteSingleTask(cfg *config.Config, id int, yes bool) error {
 		}
 	}
 
-	if err := softDeleteAndLog(cfg, path, t); err != nil {
+	if _, err := board.Delete(cfg, id, "", time.Now()); err != nil {
 		return err
 	}
 
@@ -114,48 +116,14 @@ func deleteSingleTask(cfg *config.Config, id int, yes bool) error {
 	return nil
 }
 
-// executeDelete performs the core delete: find, read, claim check, warn dependents, remove, log.
+// executeDelete performs the core delete via board.Delete.
 func executeDelete(cfg *config.Config, id int) error {
-	path, err := task.FindByID(cfg.TasksPath(), id)
+	result, err := board.Delete(cfg, id, "", time.Now())
 	if err != nil {
 		return err
 	}
-
-	t, err := task.Read(path)
-	if err != nil {
-		return err
-	}
-
-	if err = checkClaim(t, "", cfg.ClaimTimeoutDuration()); err != nil {
-		return err
-	}
-
-	warnDependents(cfg.TasksPath(), t.ID)
-	return softDeleteAndLog(cfg, path, t)
-}
-
-// softDeleteAndLog archives the task and logs the delete action.
-func softDeleteAndLog(cfg *config.Config, path string, t *task.Task) error {
-	if t.Status == config.ArchivedStatus {
-		return nil
-	}
-
-	oldStatus := t.Status
-	t.Status = config.ArchivedStatus
-	task.UpdateTimestamps(t, oldStatus, t.Status, cfg)
-	t.Updated = time.Now()
-
-	if err := task.Write(path, t); err != nil {
-		return fmt.Errorf("writing task: %w", err)
-	}
-
-	logActivity(cfg, "delete", t.ID, t.Title)
-	return nil
-}
-
-func warnDependents(tasksDir string, id int) {
-	dependents := board.FindDependents(tasksDir, id)
-	for _, msg := range dependents {
+	for _, msg := range result.Warnings {
 		fmt.Fprintf(os.Stderr, "Warning: %s\n", msg)
 	}
+	return nil
 }

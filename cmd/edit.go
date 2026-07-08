@@ -1,14 +1,13 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/clierr"
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/date"
@@ -99,68 +98,22 @@ func editSingleTask(cfg *config.Config, id int, cmd *cobra.Command) error {
 	return nil
 }
 
-// executeEdit performs the core edit: find, read, apply, validate, write, log.
+// executeEdit performs the core edit by delegating to board.Edit.
 // Returns the modified task and its new file path.
 func executeEdit(cfg *config.Config, id int, cmd *cobra.Command) (*task.Task, string, error) {
-	path, err := task.FindByID(cfg.TasksPath(), id)
-	if err != nil {
-		return nil, "", err
-	}
-
-	t, err := task.Read(path)
-	if err != nil {
-		return nil, "", err
-	}
-
-	claimant, release, err := validateEditClaim(cfg, t, cmd)
-	if err != nil {
-		return nil, "", err
-	}
-
-	oldTitle := t.Title
-	oldStatus := t.Status
-	wasBlocked := t.Blocked
-	wasClaimedBy := t.ClaimedBy
-	changed, err := applyEditChanges(cmd, t, cfg, claimant, release)
-	if err != nil {
-		return nil, "", err
-	}
-
-	if !changed {
-		return nil, "", clierr.New(clierr.NoChanges, "no changes specified")
-	}
-
-	if err = validateEditPost(cfg, t, oldStatus, claimant); err != nil {
-		return nil, "", err
-	}
-
-	t.Updated = time.Now()
-
-	newPath, err := writeAndRename(path, t, oldTitle)
-	if err != nil {
-		return nil, "", err
-	}
-
-	logEditActivity(cfg, t, wasBlocked, wasClaimedBy)
-	return t, newPath, nil
-}
-
-// validateEditClaim checks claim ownership and require_claim before allowing edits.
-// The --release flag bypasses claim checks since its intent is to release a claim.
-func validateEditClaim(cfg *config.Config, t *task.Task, cmd *cobra.Command) (string, bool, error) {
 	claimant, _ := cmd.Flags().GetString("claim")
 	release, _ := cmd.Flags().GetBool("release")
-	// --release bypasses claim check — its purpose is to release a (possibly foreign) claim.
-	if !release {
-		if err := checkClaim(t, claimant, cfg.ClaimTimeoutDuration()); err != nil {
-			return "", false, err
-		}
+
+	applyFn := func(t *task.Task) (bool, error) {
+		return applyEditChanges(cmd, t, cfg, claimant, release)
 	}
-	// Enforce require_claim for the task's current status.
-	if cfg.StatusRequiresClaim(t.Status) && claimant == "" && !release {
-		return "", false, task.ValidateClaimRequired(t.Status)
+
+	result, err := board.Edit(cfg, id, claimant, release, applyFn, time.Now())
+	if err != nil {
+		return nil, "", err
 	}
-	return claimant, release, nil
+
+	return result.Task, result.NewPath, nil
 }
 
 // applyEditChanges applies field edits and claim/release flags.
@@ -175,63 +128,6 @@ func applyEditChanges(cmd *cobra.Command, t *task.Task, cfg *config.Config, clai
 		changed = true
 	}
 	return changed, nil
-}
-
-// validateEditPost runs post-edit validations: deps, require_claim for new status, WIP limits.
-func validateEditPost(cfg *config.Config, t *task.Task, oldStatus, claimant string) error {
-	if err := validateDeps(cfg, t); err != nil {
-		return err
-	}
-	// Enforce require_claim if status changed via --status.
-	if t.Status != oldStatus && cfg.StatusRequiresClaim(t.Status) && claimant == "" {
-		return task.ValidateClaimRequired(t.Status)
-	}
-	// Check WIP limit if status changed (class-aware).
-	if t.Status != oldStatus {
-		if t.Class != "" && len(cfg.Classes) > 0 {
-			return enforceWIPLimitForClass(cfg, t, oldStatus, t.Status)
-		}
-		return enforceWIPLimit(cfg, oldStatus, t.Status)
-	}
-	return nil
-}
-
-// writeAndRename writes the task and renames the file if the title changed.
-func writeAndRename(path string, t *task.Task, oldTitle string) (string, error) {
-	newPath := path
-	if t.Title != oldTitle {
-		slug := task.GenerateSlug(t.Title)
-		filename := task.GenerateFilename(t.ID, slug)
-		newPath = filepath.Join(filepath.Dir(path), filename)
-	}
-
-	if err := task.Write(newPath, t); err != nil {
-		return "", fmt.Errorf("writing task: %w", err)
-	}
-
-	if newPath != path {
-		if err := os.Remove(path); err != nil {
-			return "", fmt.Errorf("removing old file: %w", err)
-		}
-	}
-	return newPath, nil
-}
-
-// logEditActivity logs the edit and any block/unblock/claim/release transitions.
-func logEditActivity(cfg *config.Config, t *task.Task, wasBlocked bool, wasClaimedBy string) {
-	logActivity(cfg, "edit", t.ID, t.Title)
-	if !wasBlocked && t.Blocked {
-		logActivity(cfg, "block", t.ID, t.BlockReason)
-	}
-	if wasBlocked && !t.Blocked {
-		logActivity(cfg, "unblock", t.ID, t.Title)
-	}
-	if wasClaimedBy == "" && t.ClaimedBy != "" {
-		logActivity(cfg, "claim", t.ID, t.ClaimedBy)
-	}
-	if wasClaimedBy != "" && t.ClaimedBy == "" {
-		logActivity(cfg, "release", t.ID, wasClaimedBy)
-	}
 }
 
 // applyClaimFlags handles --claim and --release flags.

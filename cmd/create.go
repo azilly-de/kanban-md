@@ -11,8 +11,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/clierr"
-	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/date"
 	"github.com/antopolskiy/kanban-md/internal/filelock"
 	"github.com/antopolskiy/kanban-md/internal/output"
@@ -57,8 +57,6 @@ func init() {
 }
 
 func runCreate(cmd *cobra.Command, args []string) error {
-	// Acquire an exclusive lock to prevent concurrent creates from
-	// reading the same next_id and generating duplicate task IDs.
 	dir, err := resolveDir()
 	if err != nil {
 		return err
@@ -74,8 +72,6 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Defense-in-depth: scan existing task files to find the actual max ID.
-	// If NextID is stale (crash, manual edit, concurrent TUI create), bump it.
 	maxID, err := task.MaxIDFromFiles(cfg.TasksPath())
 	if err != nil {
 		return fmt.Errorf("scanning task files: %w", err)
@@ -83,60 +79,23 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	if maxID >= cfg.NextID {
 		cfg.NextID = maxID + 1
 	}
+
 	title, err := resolveCreateTitle(cmd, args)
 	if err != nil {
 		return err
 	}
-	now := time.Now()
-	t := &task.Task{
-		ID:       cfg.NextID,
-		Title:    title,
-		Status:   cfg.Defaults.Status,
-		Priority: cfg.Defaults.Priority,
-		Class:    cfg.Defaults.Class,
-		Created:  now,
-		Updated:  now,
-	}
 
-	if err := applyCreateFlags(cmd, t, cfg); err != nil {
+	params, err := buildCreateParams(cmd, title)
+	if err != nil {
 		return err
 	}
 
-	// Validate dependency references.
-	if err := validateDeps(cfg, t); err != nil {
+	result, err := board.Create(cfg, params, time.Now())
+	if err != nil {
 		return err
 	}
 
-	// Check WIP limit for the target status (class-aware).
-	if t.Class != "" && len(cfg.Classes) > 0 {
-		if err := enforceWIPLimitForClass(cfg, t, "", t.Status); err != nil {
-			return err
-		}
-	} else {
-		if err := enforceWIPLimit(cfg, "", t.Status); err != nil {
-			return err
-		}
-	}
-
-	// Generate filename and write.
-	slug := task.GenerateSlug(title)
-	filename := task.GenerateFilename(t.ID, slug)
-	path := filepath.Join(cfg.TasksPath(), filename)
-	t.File = path
-
-	if err := task.Write(path, t); err != nil {
-		return fmt.Errorf("writing task: %w", err)
-	}
-
-	// Increment next_id and save config.
-	cfg.NextID++
-	if err := cfg.Save(); err != nil {
-		return fmt.Errorf("saving config: %w", err)
-	}
-
-	logActivity(cfg, "create", t.ID, t.Title)
-
-	return outputCreateResult(t, path)
+	return outputCreateResult(result.Task, result.Path)
 }
 
 func outputCreateResult(t *task.Task, path string) error {
@@ -175,63 +134,49 @@ func resolveCreateTitle(cmd *cobra.Command, args []string) (string, error) {
 	}
 }
 
-func applyCreateFlags(cmd *cobra.Command, t *task.Task, cfg *config.Config) error {
-	if err := applyCreateValidatedFlags(cmd, t, cfg); err != nil {
-		return err
+func buildCreateParams(cmd *cobra.Command, title string) (board.CreateParams, error) {
+	params := board.CreateParams{
+		Title: title,
+	}
+
+	if v, _ := cmd.Flags().GetString("status"); v != "" {
+		params.Status = v
+	}
+	if v, _ := cmd.Flags().GetString("priority"); v != "" {
+		params.Priority = v
+	}
+	if v, _ := cmd.Flags().GetString("class"); v != "" {
+		params.Class = v
 	}
 	if v, _ := cmd.Flags().GetString("assignee"); v != "" {
-		t.Assignee = v
+		params.Assignee = v
 	}
 	if v, _ := cmd.Flags().GetStringSlice("tags"); len(v) > 0 {
-		t.Tags = v
+		params.Tags = v
 	}
 	if v, _ := cmd.Flags().GetString("due"); v != "" {
 		d, err := date.Parse(v)
 		if err != nil {
-			return task.FormatDueDate(v, err)
+			return params, task.FormatDueDate(v, err)
 		}
-		t.Due = &d
+		params.Due = &d
 	}
 	if v, _ := cmd.Flags().GetString("estimate"); v != "" {
-		t.Estimate = v
+		params.Estimate = v
 	}
 	if cmd.Flags().Changed("parent") {
 		v, _ := cmd.Flags().GetInt("parent")
-		t.Parent = &v
+		params.Parent = &v
 	}
 	if v, _ := cmd.Flags().GetIntSlice("depends-on"); len(v) > 0 {
-		t.DependsOn = v
+		params.DependsOn = v
 	}
 	if v, _ := cmd.Flags().GetString("body"); v != "" {
-		t.Body = v
+		params.Body = v
 	}
 	if v, _ := cmd.Flags().GetString("claim"); v != "" {
-		now := time.Now()
-		t.ClaimedBy = v
-		t.ClaimedAt = &now
+		params.Claimant = v
 	}
-	return nil
-}
 
-// applyCreateValidatedFlags handles flags that require validation against config.
-func applyCreateValidatedFlags(cmd *cobra.Command, t *task.Task, cfg *config.Config) error {
-	if v, _ := cmd.Flags().GetString("status"); v != "" {
-		if err := task.ValidateStatus(v, cfg.StatusNames()); err != nil {
-			return err
-		}
-		t.Status = v
-	}
-	if v, _ := cmd.Flags().GetString("priority"); v != "" {
-		if err := task.ValidatePriority(v, cfg.Priorities); err != nil {
-			return err
-		}
-		t.Priority = v
-	}
-	if v, _ := cmd.Flags().GetString("class"); v != "" {
-		if err := task.ValidateClass(v, cfg.ClassNames()); err != nil {
-			return err
-		}
-		t.Class = v
-	}
-	return nil
+	return params, nil
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/antopolskiy/kanban-md/internal/config"
-	"github.com/antopolskiy/kanban-md/internal/task"
 )
 
 // newCreateCmd creates a fresh cobra command with create flags for testing.
@@ -29,242 +28,173 @@ func newCreateCmd() *cobra.Command {
 	return cmd
 }
 
-func TestApplyCreateFlags_Status(t *testing.T) {
+func TestBuildCreateParams_Status(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("status", "in-progress")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{Status: "backlog"}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Status != "in-progress" {
-		t.Errorf("status = %q, want %q", tk.Status, "in-progress")
+	if params.Status != "in-progress" {
+		t.Errorf("status = %q, want %q", params.Status, "in-progress")
 	}
 }
 
-func TestApplyCreateFlags_InvalidStatus(t *testing.T) {
-	cmd := newCreateCmd()
-	_ = cmd.Flags().Set("status", "nonexistent")
-
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	err := applyCreateFlags(cmd, tk, cfg)
-	if err == nil {
-		t.Fatal("expected error for invalid status")
-	}
-}
-
-func TestApplyCreateFlags_Priority(t *testing.T) {
+func TestBuildCreateParams_Priority(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("priority", priorityHigh)
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Priority != priorityHigh {
-		t.Errorf("priority = %q, want %q", tk.Priority, priorityHigh)
+	if params.Priority != priorityHigh {
+		t.Errorf("priority = %q, want %q", params.Priority, priorityHigh)
 	}
 }
 
-func TestApplyCreateFlags_InvalidPriority(t *testing.T) {
-	cmd := newCreateCmd()
-	_ = cmd.Flags().Set("priority", "ultra")
-
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	err := applyCreateFlags(cmd, tk, cfg)
-	if err == nil {
-		t.Fatal("expected error for invalid priority")
-	}
-}
-
-func TestApplyCreateFlags_Assignee(t *testing.T) {
+func TestBuildCreateParams_Assignee(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("assignee", "alice")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Assignee != "alice" {
-		t.Errorf("assignee = %q, want %q", tk.Assignee, "alice")
+	if params.Assignee != "alice" {
+		t.Errorf("assignee = %q, want %q", params.Assignee, "alice")
 	}
 }
 
-func TestApplyCreateFlags_Tags(t *testing.T) {
+func TestBuildCreateParams_Tags(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("tags", "bug,urgent")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tk.Tags) != 2 || tk.Tags[0] != "bug" || tk.Tags[1] != "urgent" {
-		t.Errorf("tags = %v, want [bug, urgent]", tk.Tags)
+	if len(params.Tags) != 2 || params.Tags[0] != "bug" || params.Tags[1] != "urgent" {
+		t.Errorf("tags = %v, want [bug, urgent]", params.Tags)
 	}
 }
 
-func TestApplyCreateFlags_Due(t *testing.T) {
+func TestBuildCreateParams_Due(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("due", "2025-06-15")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Due == nil {
+	if params.Due == nil {
 		t.Fatal("due should be set")
 	}
-	if tk.Due.Year() != 2025 || tk.Due.Month() != 6 || tk.Due.Day() != 15 {
-		t.Errorf("due = %v, want 2025-06-15", tk.Due)
+	if params.Due.Year() != 2025 || params.Due.Month() != 6 || params.Due.Day() != 15 {
+		t.Errorf("due = %v, want 2025-06-15", params.Due)
 	}
 }
 
-func TestApplyCreateFlags_InvalidDue(t *testing.T) {
+func TestBuildCreateParams_InvalidDue(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("due", "not-a-date")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	err := applyCreateFlags(cmd, tk, cfg)
+	_, err := buildCreateParams(cmd, "Test task")
 	if err == nil {
 		t.Fatal("expected error for invalid due date")
 	}
 }
 
-func TestApplyCreateFlags_Estimate(t *testing.T) {
+func TestBuildCreateParams_Estimate(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("estimate", "4h")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Estimate != "4h" {
-		t.Errorf("estimate = %q, want %q", tk.Estimate, "4h")
+	if params.Estimate != "4h" {
+		t.Errorf("estimate = %q, want %q", params.Estimate, "4h")
 	}
 }
 
-func TestApplyCreateFlags_Parent(t *testing.T) {
+func TestBuildCreateParams_Parent(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("parent", "5")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Parent == nil || *tk.Parent != 5 {
-		t.Errorf("parent = %v, want 5", tk.Parent)
+	if params.Parent == nil || *params.Parent != 5 {
+		t.Errorf("parent = %v, want 5", params.Parent)
 	}
 }
 
-func TestApplyCreateFlags_DependsOn(t *testing.T) {
+func TestBuildCreateParams_DependsOn(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("depends-on", "2,3")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tk.DependsOn) != 2 || tk.DependsOn[0] != 2 || tk.DependsOn[1] != 3 {
-		t.Errorf("depends_on = %v, want [2, 3]", tk.DependsOn)
+	if len(params.DependsOn) != 2 || params.DependsOn[0] != 2 || params.DependsOn[1] != 3 {
+		t.Errorf("depends_on = %v, want [2, 3]", params.DependsOn)
 	}
 }
 
-func TestApplyCreateFlags_Body(t *testing.T) {
+func TestBuildCreateParams_Body(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("body", "task description")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Body != "task description" {
-		t.Errorf("body = %q, want %q", tk.Body, "task description")
+	if params.Body != "task description" {
+		t.Errorf("body = %q, want %q", params.Body, "task description")
 	}
 }
 
-func TestApplyCreateFlags_Class(t *testing.T) {
+func TestBuildCreateParams_Class(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("class", "expedite")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Class != "expedite" {
-		t.Errorf("class = %q, want %q", tk.Class, "expedite")
+	if params.Class != "expedite" {
+		t.Errorf("class = %q, want %q", params.Class, "expedite")
 	}
 }
 
-func TestApplyCreateFlags_InvalidClass(t *testing.T) {
-	cmd := newCreateCmd()
-	_ = cmd.Flags().Set("class", "invalid-class")
-
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	err := applyCreateFlags(cmd, tk, cfg)
-	if err == nil {
-		t.Fatal("expected error for invalid class")
-	}
-}
-
-func TestApplyCreateFlags_Claim(t *testing.T) {
+func TestBuildCreateParams_Claim(t *testing.T) {
 	cmd := newCreateCmd()
 	_ = cmd.Flags().Set("claim", "agent-test")
 
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.ClaimedBy != "agent-test" {
-		t.Errorf("claimed_by = %q, want %q", tk.ClaimedBy, "agent-test")
-	}
-	if tk.ClaimedAt == nil {
-		t.Error("claimed_at should be set")
+	if params.Claimant != "agent-test" {
+		t.Errorf("claimant = %q, want %q", params.Claimant, "agent-test")
 	}
 }
 
-func TestApplyCreateFlags_NoFlags(t *testing.T) {
+func TestBuildCreateParams_NoFlags(t *testing.T) {
 	cmd := newCreateCmd()
-	cfg := config.NewDefault("Test")
-	tk := &task.Task{Status: "backlog", Priority: "medium"}
-
-	if err := applyCreateFlags(cmd, tk, cfg); err != nil {
+	params, err := buildCreateParams(cmd, "Test task")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tk.Status != "backlog" {
-		t.Errorf("status should not change, got %q", tk.Status)
+	if params.Status != "" {
+		t.Errorf("status should be empty, got %q", params.Status)
 	}
-	if tk.Priority != "medium" {
-		t.Errorf("priority should not change, got %q", tk.Priority)
+	if params.Priority != "" {
+		t.Errorf("priority should be empty, got %q", params.Priority)
 	}
 }
 

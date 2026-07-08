@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/antopolskiy/kanban-md/internal/board"
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/task"
 )
@@ -42,7 +44,7 @@ func TestExecuteArchiveCore_ArchivesAndIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestSoftDeleteAndLog_KeepsFileAndArchivesTask(t *testing.T) {
+func TestBoardDelete_KeepsFileAndArchivesTask(t *testing.T) {
 	kanbanDir := setupBoard(t)
 	tasksDir := filepath.Join(kanbanDir, "tasks")
 	createTaskFile(t, tasksDir, 1, "Soft delete me")
@@ -52,20 +54,12 @@ func TestSoftDeleteAndLog_KeepsFileAndArchivesTask(t *testing.T) {
 		t.Fatalf("load config: %v", err)
 	}
 
-	path, err := task.FindByID(cfg.TasksPath(), 1)
+	result, err := board.Delete(cfg, 1, "", time.Now())
 	if err != nil {
-		t.Fatalf("find task: %v", err)
-	}
-	tk, err := task.Read(path)
-	if err != nil {
-		t.Fatalf("read task: %v", err)
+		t.Fatalf("board.Delete: %v", err)
 	}
 
-	err = softDeleteAndLog(cfg, path, tk)
-	if err != nil {
-		t.Fatalf("softDeleteAndLog: %v", err)
-	}
-
+	path := result.Task.File
 	_, err = os.Stat(path)
 	if err != nil {
 		t.Fatalf("task file should remain after soft-delete: %v", err)
