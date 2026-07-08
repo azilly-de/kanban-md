@@ -74,7 +74,6 @@ func TestSortByDue(t *testing.T) {
 		{ID: 3, Due: &d1},
 	}
 	Sort(tasks, "due", false, testConfig())
-	// d1 (earliest) first, d2 second, nil last.
 	if got := taskIDs(tasks); got != [3]int{3, 1, 2} {
 		t.Errorf("sort by due = %v, want [3, 1, 2]", got)
 	}
@@ -103,6 +102,30 @@ func TestSortByUpdated(t *testing.T) {
 	Sort(tasks, "updated", false, testConfig())
 	if got := taskIDs(tasks); got != [3]int{3, 1, 2} {
 		t.Errorf("sort by updated = %v, want [3, 1, 2]", got)
+	}
+}
+
+func TestSortByTitle(t *testing.T) {
+	tasks := []*task.Task{
+		{ID: 1, Title: "banana"},
+		{ID: 2, Title: "Apple"},
+		{ID: 3, Title: "cherry"},
+	}
+	Sort(tasks, "title", false, testConfig())
+	if got := taskIDs(tasks); got != [3]int{2, 1, 3} {
+		t.Errorf("sort by title = %v, want [2, 1, 3]", got)
+	}
+}
+
+func TestSortByTitleReverse(t *testing.T) {
+	tasks := []*task.Task{
+		{ID: 1, Title: "banana"},
+		{ID: 2, Title: "Apple"},
+		{ID: 3, Title: "cherry"},
+	}
+	Sort(tasks, "title", true, testConfig())
+	if got := taskIDs(tasks); got != [3]int{3, 1, 2} {
+		t.Errorf("sort by title reverse = %v, want [3, 1, 2]", got)
 	}
 }
 
