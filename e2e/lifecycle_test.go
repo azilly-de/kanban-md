@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 )
 
 // ---------------------------------------------------------------------------
@@ -333,7 +332,6 @@ func TestConcurrentCreateUniqueIDs(t *testing.T) {
 	}
 }
 
-
 // ---------------------------------------------------------------------------
 // Stale NextID recovery
 // ---------------------------------------------------------------------------
@@ -389,7 +387,7 @@ updated: %s
 `, id, id, now, now)
 		writeTaskFile(t, kanbanDir, id, content)
 	}
-	
+
 	// Now launch concurrent creates - they should all use IDs >= 11
 	const n = 10
 	type createResult struct {
@@ -397,7 +395,7 @@ updated: %s
 		err  error
 	}
 	results := make(chan createResult, n)
-	
+
 	for i := range n {
 		go func(idx int) {
 			title := fmt.Sprintf("Concurrent task %d", idx)
@@ -410,7 +408,7 @@ updated: %s
 			results <- createResult{task: task}
 		}(i)
 	}
-	
+
 	// Collect results and check for duplicates
 	ids := make(map[int]bool, n)
 	for range n {
@@ -426,12 +424,8 @@ updated: %s
 		}
 		ids[r.task.ID] = true
 	}
-	
+
 	if len(ids) != n {
 		t.Errorf("expected %d unique IDs, got %d", n, len(ids))
 	}
 }
-
-
-
-

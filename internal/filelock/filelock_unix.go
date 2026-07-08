@@ -8,9 +8,9 @@ import (
 )
 
 func lockFile(f *os.File) error {
-	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX) //nolint:gosec // Fd returns uintptr, int cast is safe for flock
+	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
 }
 
 func unlockFile(f *os.File) error {
-	return syscall.Flock(int(f.Fd()), syscall.LOCK_UN) //nolint:gosec // Fd returns uintptr, int cast is safe for flock
+	return syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 }

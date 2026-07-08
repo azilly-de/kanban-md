@@ -170,7 +170,7 @@ func TestExecuteEdit_ValidateEditPostError(t *testing.T) {
 	}
 }
 
-// --- applyEditFlags coverage ---
+// --- applyEditFlags coverage ---.
 func TestApplyEditFlags_SimpleEditFlagsError(t *testing.T) {
 	cmd := newEditCmd()
 	_ = cmd.Flags().Set("priority", "invalid-priority")

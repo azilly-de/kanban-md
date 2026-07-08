@@ -436,7 +436,7 @@ func isInteractive() bool {
 }
 
 func defaultIsInteractive() bool {
-	return term.IsTerminal(int(os.Stdin.Fd())) //nolint:gosec // Fd returns uintptr, int cast is safe for terminal check
+	return term.IsTerminal(int(os.Stdin.Fd()))
 }
 
 // menuItem represents an item in a multi-select menu.
@@ -574,7 +574,6 @@ func (m selectModel) View() tea.View {
 	b.WriteString(selectDimStyle.Render("\n  ↑/↓ navigate • space toggle • enter confirm • esc cancel\n"))
 	return tea.NewView(b.String())
 }
-
 
 // relativePath returns a path relative to root, or the absolute path if it cannot be made relative.
 func relativePath(root, abs string) string {
