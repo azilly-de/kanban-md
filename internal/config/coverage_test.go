@@ -403,6 +403,52 @@ next_id: 1
 	}
 }
 
+func TestStatusConfig_UnmarshalYAML_MapStyle(t *testing.T) {
+	dir := t.TempDir()
+	yamlContent := `version: 10
+board:
+  name: Test
+tasks_dir: tasks
+statuses:
+  - name: todo
+    color: "236"
+    wip_limit: 5
+    require_claim: true
+    show_duration: true
+  - name: done
+    color: "34"
+priorities:
+  - medium
+defaults:
+  status: todo
+  priority: medium
+tui:
+  title_lines: 2
+next_id: 1
+`
+	if err := os.WriteFile(filepath.Join(dir, ConfigFileName), []byte(yamlContent), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if len(loaded.Statuses) != 2 {
+		t.Fatalf("Statuses count = %d, want 2", len(loaded.Statuses))
+	}
+	s0 := loaded.Statuses[0]
+	if s0.Name != "todo" {
+		t.Errorf("Statuses[0].Name = %q, want 'todo'", s0.Name)
+	}
+	if !s0.RequireClaim {
+		t.Error("Statuses[0].RequireClaim should be true")
+	}
+	if s0.ShowDuration == nil || !*s0.ShowDuration {
+		t.Error("Statuses[0].ShowDuration should be true")
+	}
+}
+
 // containsStr is a simple substring check for error messages.
 func containsStr(s, substr string) bool {
 	return len(s) >= len(substr) && searchSubstring(s, substr)
