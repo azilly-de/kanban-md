@@ -843,7 +843,7 @@ func TestCreate_MultilineBodyView(t *testing.T) {
 
 	// Type two lines.
 	b = typeText(b, "first line")
-	b = sendAltEnter(b)
+	b = sendSpecialKey(b, tea.KeyEnter) // newline in body
 	b = typeText(b, "second line")
 
 	v := b.View().Content
@@ -865,8 +865,8 @@ func TestCreate_BodyHintShowsAltEnter(t *testing.T) {
 	if !containsStr(v, "enter:newline") {
 		t.Error("expected 'enter:newline' hint on body step")
 	}
-	if !containsStr(v, "ctrl+enter:create") {
-		t.Error("expected 'ctrl+enter:create' hint on body step")
+	if !containsStr(v, "alt+enter:create") {
+		t.Error("expected 'alt+enter:create' hint on body step")
 	}
 }
 

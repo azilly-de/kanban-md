@@ -106,9 +106,9 @@ func (b *Board) handleCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return b.executeCreate()
 	}
 
-	// Alt+Enter submits from single-line fields (like Enter),
-	// falls through to textarea for newline insertion in body.
-	if msg.String() == "alt+enter" && b.createStep != stepBody {
+	// Alt+Enter submits from any step (including body).
+	// Unlike Ctrl+Enter, Alt+Enter is reliably distinguished across terminals.
+	if msg.String() == "alt+enter" {
 		if b.createIsEdit {
 			return b.executeEdit()
 		}
@@ -444,7 +444,7 @@ func (b *Board) createHint() string {
 	case stepTitle:
 		return fmt.Sprintf("tab:next  enter:%s  esc:cancel", action)
 	case stepBody:
-		return fmt.Sprintf("enter:newline  tab:next  shift+tab:back  ctrl+enter:%s  esc:cancel", action)
+		return fmt.Sprintf("enter:newline  tab:next  shift+tab:back  alt+enter:%s  esc:cancel", action)
 	case stepPriority:
 		return fmt.Sprintf("↑/↓:select  tab:next  shift+tab:back  enter:%s  esc:cancel", action)
 	case stepTags:
