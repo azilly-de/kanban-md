@@ -3,12 +3,10 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/antopolskiy/kanban-md/internal/board"
-	"github.com/antopolskiy/kanban-md/internal/clierr"
 	"github.com/antopolskiy/kanban-md/internal/config"
 	"github.com/antopolskiy/kanban-md/internal/output"
 	"github.com/antopolskiy/kanban-md/internal/task"
@@ -85,36 +83,9 @@ func executePick(cfg *config.Config, claimant, statusFilter, moveTarget string, 
 		opts.Statuses = []string{statusFilter}
 	}
 
-	picked := board.Pick(cfg, allTasks, opts)
-	if picked == nil {
-		return nil, "", clierr.New(clierr.NothingToPick, "no unblocked, unclaimed tasks found")
-	}
-
-	// Claim the task.
-	now := time.Now()
-	picked.ClaimedBy = claimant
-	picked.ClaimedAt = &now
-
-	// Optionally move the task.
-	oldStatus := ""
-	if moveTarget != "" && picked.Status != moveTarget {
-		if moveErr := enforceWIPLimit(cfg, picked.Status, moveTarget); moveErr != nil {
-			return nil, "", moveErr
-		}
-		oldStatus = picked.Status
-		task.UpdateTimestamps(picked, oldStatus, moveTarget, cfg)
-		picked.Status = moveTarget
-	}
-
-	picked.Updated = time.Now()
-
-	// Write the task back.
-	path, err := task.FindByID(cfg.TasksPath(), picked.ID)
+	picked, oldStatus, err := board.PickAndClaim(cfg, allTasks, opts, claimant, moveTarget)
 	if err != nil {
 		return nil, "", err
-	}
-	if err = task.Write(path, picked); err != nil {
-		return nil, "", fmt.Errorf("writing task: %w", err)
 	}
 
 	// Warn if picked task has an existing worktree from a previous claim.
@@ -123,11 +94,6 @@ func executePick(cfg *config.Config, claimant, statusFilter, moveTarget string, 
 	}
 	if picked.Branch != "" {
 		fmt.Fprintf(os.Stderr, "Warning: task #%d has an existing branch %s (from previous claim).\n", picked.ID, picked.Branch)
-	}
-
-	logActivity(cfg, "claim", picked.ID, claimant)
-	if oldStatus != "" {
-		logActivity(cfg, "move", picked.ID, oldStatus+" -> "+picked.Status)
 	}
 
 	return picked, oldStatus, nil

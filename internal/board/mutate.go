@@ -205,6 +205,51 @@ func countByClass(tasks []*task.Task, class string, excludeID int) int {
 	return count
 }
 
+// PickAndClaim finds the highest-priority unclaimed task, claims it for the
+// given agent, and optionally moves it to moveTarget. Caller is responsible
+// for reading tasks and printing any read warnings.
+//
+// Returns the claimed task, the old status (empty if no move occurred), or an
+// error. If no candidate is found, returns clierr.NothingToPick.
+//
+// Worktree/branch warnings are NOT emitted here — the caller inspects the
+// returned task and prints them. Locking is the caller's responsibility.
+func PickAndClaim(cfg *config.Config, allTasks []*task.Task, opts PickOptions,
+	claimant string, moveTarget string,
+) (*task.Task, string, error) {
+	picked := Pick(cfg, allTasks, opts)
+	if picked == nil {
+		return nil, "", clierr.New(clierr.NothingToPick, "no unblocked, unclaimed tasks found")
+	}
+
+	now := time.Now()
+	picked.ClaimedBy = claimant
+	picked.ClaimedAt = &now
+
+	oldStatus := ""
+	if moveTarget != "" && picked.Status != moveTarget {
+		if err := enforceMoveWIP(cfg, picked, moveTarget); err != nil {
+			return nil, "", err
+		}
+		oldStatus = picked.Status
+		task.UpdateTimestamps(picked, oldStatus, moveTarget, cfg)
+		picked.Status = moveTarget
+	}
+
+	picked.Updated = time.Now()
+
+	if err := task.Write(picked.File, picked); err != nil {
+		return nil, "", fmt.Errorf("writing task: %w", err)
+	}
+
+	LogMutation(cfg.Dir(), "claim", picked.ID, claimant)
+	if oldStatus != "" {
+		LogMutation(cfg.Dir(), "move", picked.ID, oldStatus+" -> "+picked.Status)
+	}
+
+	return picked, oldStatus, nil
+}
+
 // CreateParams contains the parameters for a Create operation.
 // Zero-value fields use config defaults (for Status, Priority, Class).
 type CreateParams struct {
