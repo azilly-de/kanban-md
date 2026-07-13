@@ -208,7 +208,6 @@ prevents two agents from working on the same task.
 
 - Always run `kanban-md` from board home (the canonical repo directory).
 - Always do code changes in a task worktree. Never edit code in board home.
-- Do not run multiple mutating kanban-md commands in parallel.
 - If unsure about the shared board, run `kanban-md board --compact` to confirm.
 
 ### Status Meanings
