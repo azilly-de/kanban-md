@@ -18,201 +18,150 @@ allowed-tools:
 
 # Kanban-Based Development
 
-Autonomous, parallel-safe development using `kanban-md` to coordinate work on a shared board.
-Claims prevent duplicate work; `review` is the waiting room (handoff, user action, merge, decisions).
+Autonomous, parallel-safe development using `kanban-md` to coordinate work
+on a shared board. The core loop is the **worktree loop**: pick → worktree →
+implement → merge → done. Claims prevent duplicate work; `review` is the
+waiting room for handoffs, user decisions, and merges.
 
-## Multi-Agent Environment
+## Setup
 
-**This board is shared.** Multiple agents and humans may be working on it simultaneously. You are NOT the only one reading or modifying tasks. This means:
-
-- Another agent may claim a task between the time you list it and try to pick it.
-- Tasks you saw as available a moment ago may no longer be available.
-
-The **claim** mechanic is the coordination primitive. It prevents two agents from working on the same task. **You MUST claim a task before starting any work on it, and you MUST only pick unclaimed tasks.** Violating this causes duplicate work, merge conflicts, and wasted effort.
-
-## Non-Negotiables
-
-- **Claim before you change anything.** No task edits, no code changes.
-- **One active task per agent.** Keep at most one task in `in-progress` for your agent session.
-- **Never steal a live claim.** If it's claimed, pick something else.
-- **Never release someone else’s claim.** Only use `edit --release` for your own work (or when the user explicitly asks).
-- **Always leave a handoff.** Before you park a task, write a short update in the body so someone else can continue.
-- **Refresh claims to avoid timeout.** If the task might take longer than `claim_timeout`, periodically renew your claim: `kanban-md edit <ID> --claim <agent>`.
-
-## Board Home vs Worktrees (simple rule)
-
-- **Always run `kanban-md` from board home** (the canonical repo directory that owns the shared board).
-- **Always do code changes in a task worktree.** Never edit code in board home.
-- If the board is git-tracked, **commit board changes on `main` as a separate commit** after the task is merged and moved to `done`.
-
-At the start of the session, determine and remember `<board-home>`:
+At session start, determine board home and agent identity:
 
 ```bash
 cd <the canonical repo directory that owns the shared board>
-pwd   # remember this path as <board-home>
+pwd                                 # remember this as <board-home>
+kanban-md agent-name                # remember the output as <agent>
+kanban-md board --compact           # orient: active, blocked, overdue
 ```
 
-Recommended: keep two shells (or split panes) open:
-
-- **Board shell** at `<board-home>` for `kanban-md` commands
+Keep two shells open:
+- **Board shell** at `<board-home>` for kanban-md commands
 - **Worktree shell** at the task worktree for code changes
 
-Do not run multiple mutating `kanban-md` commands in parallel against the same board directory.
+## Worktree Loop
 
-If you are unsure you’re using the shared board, run `kanban-md board --compact` and confirm the board name/shape is what you expect.
-
-## Defer-to-User Boundary (exceptions)
-
-By default, agents should take tasks all the way to `done` (worktree → commit → merge → done).
-
-Defer to the user (leave the task in `review` with a handoff) only when you need:
-
-- an important product/spec decision with multiple valid options and no clear winner
-- credentials/access or external actions (push to remote, releases, deployments, ENV variables, etc.)
-- a merge conflict that requires judgment (not just mechanical resolution)
-- repeated test/lint failures you can’t resolve
-
-## Agent Identity (for claims)
-
-Each agent session must generate a unique name to identify itself for claims. At the very start of a session, run:
-
-```bash
-kanban-md agent-name
-```
-
-This produces a name like `quiet-storm` or `frost-maple`. **Remember this name in your context** and use it as a literal string in all claim/release commands for the rest of the session. Do not store it in a file or environment variable — those are not persistent or isolated between agents.
-
-Example: if the generated name is `frost-maple`, use `--claim frost-maple` in every claim command.
-
-## Default Loop (worktree → merge → done)
-
-Use `--compact` for board/list/log output whenever available to keep output short.
-
-Before picking work, ensure board home is on `main`:
+Before iterating, ensure board home is on `main`:
 
 ```bash
 cd <board-home>
-git switch main
-git status
+git status                          # confirm on main, clean
 ```
 
-### 1) Pick and claim (atomically)
+### 1) Pick and claim (**pick-and-claim**)
 
 From board home:
 
-Pick only from startable columns to avoid accidentally re-picking `review` work:
-
 ```bash
 kanban-md pick --claim <agent> --status todo --move in-progress
+kanban-md show <ID>                 # read the full task
 ```
 
 If `todo` is empty:
-
 ```bash
 kanban-md pick --claim <agent> --status backlog --move in-progress
 ```
 
-This is atomic — if another agent claims the task between your list and claim, `pick` handles it safely. No need to list/choose/claim manually.
+This is atomic — if another agent claims the task between your list and
+claim, `pick` handles it safely. **Done when a task is claimed and you
+have read its details.**
 
-By default, `pick` prints the picked task details (including body), so a separate `show` is not required. Use `--no-body` only when you want the one-line confirmation.
-
-### 2) Create a worktree (default)
-
-Create a worktree for the task branch from board home:
+### 2) Worktree isolation (**worktree isolation**)
 
 ```bash
 git worktree add ../kanban-md-task-<ID> -b task/<ID>-<kebab-description>
 cd ../kanban-md-task-<ID>
 ```
 
-Skip a worktree only for truly non-conflicting work (e.g., board-only changes or writing an untracked research report). If you touch tracked code/config, use a worktree.
+Skip a worktree only for non-conflicting work (board-only changes,
+untracked research reports). If you touch tracked code/config, use a
+worktree. **Done when the branch is checked out in a separate worktree
+directory.**
 
-### 3) Implement, test, commit (in the worktree)
+### 3) Implement, test, commit
 
-Implement the smallest change that satisfies the task.
-
-- Bugs: write a failing test first (TDD), then fix.
-- Run the appropriate checks for the change (common defaults):
-  - `go test ./...`
-  - `golangci-lint run ./...`
-
-Commit in the worktree when green:
+Smallest change that satisfies the task. For bugs, write a failing test
+first (TDD), then fix.
 
 ```bash
+go test ./...                       # or the project's test command
+golangci-lint run ./...
 git add <files>
 git commit -m "feat: <description>"
 ```
 
-### Progress notes (recommended)
+**Done when tests pass, lint is clean, and changes are committed in the
+worktree.**
 
-While a task is `in-progress`, leave short timestamped notes in the task body from **board home** (especially after major steps or before/after running tests). This makes handoffs and reviews much faster.
+#### Progress notes (recommended)
+
+From board home, after major steps:
 
 ```bash
-kanban-md edit <ID> --append-body "Implemented X/Y/Z, now running tests." --timestamp --claim <agent>
+kanban-md edit <ID> --append-body "Done X, now running tests." --timestamp --claim <agent>
 ```
 
-The `--append-body` (`-a`) flag appends text to the existing body without replacing it. The `--timestamp` (`-t`) flag prefixes a timestamp line like `[[2026-02-10]] Mon 15:04`.
+This appends without overwriting and renews the claim.
 
-### 4) Merge to main (from board home)
+### 4) Merge to main
 
-Switch back to board home and merge your task branch:
+From board home:
 
 ```bash
 cd <board-home>
 git switch main
-git status
-```
-
-If `git status` shows unexpected changes outside the board directory (usually `kanban/`) or a git operation in progress, do not proceed. Park the task in `review` and move on.
-
-Merge and re-run tests on main:
-
-```bash
+git status                          # confirm clean, no pending operations
 git merge task/<ID>-<kebab-description>
 go test ./...
 golangci-lint run ./...
 ```
 
-If you cannot merge right now (e.g., another merge/rebase is in progress), do **not** force. Park the task in `review`, leave a note (branch name + what’s left), and pick the next task.
+If you cannot merge (conflict requiring judgment, another merge in
+progress), do **not** force. See [review-and-move-on](#review-and-move-on).
+**Done when merged to main and checks pass on main.**
 
-To park a “ready to merge” task:
-
-From board home:
-
-```bash
-kanban-md handoff <ID> --claim <agent> --note "Ready to merge: task/<ID>-…; remaining: …" --timestamp --release
-```
-
-### 5) Mark done (only after merge)
+### 5) Mark done
 
 Only after the merge is on main and checks pass:
-
-From board home:
 
 ```bash
 kanban-md edit <ID> --release
 kanban-md move <ID> done
 ```
 
-### 6) Commit board changes (only if board is git-tracked)
+**Done when the task appears in `done` on the board.**
 
-From board home:
+### 6) Commit board changes (if board is git-tracked)
 
 ```bash
 git add kanban/config.yml kanban/tasks/
 git commit -m "chore(board): update task #<ID>"
 ```
 
-### 7) Optional cleanup
+**Done when board changes are committed on main.**
+
+### 7) Cleanup (optional)
 
 ```bash
 git worktree remove --force ../kanban-md-task-<ID>
 git branch -d task/<ID>-<kebab-description>
 ```
 
-## Blocked / Needs User Input (the “review and move on” rule)
+## review-and-move-on
 
-If you cannot continue without the user (decision, access, environment, or anything outside your control):
+When you cannot continue (blocked, waiting on user, or cannot merge),
+park the task cleanly and pick the next one.
+
+### Defer-to-User Boundary
+
+Default: take tasks all the way to `done`. Defer to the user (handoff
+to `review`) only when you need:
+
+- an important product/spec decision with multiple valid options
+- credentials, access, or external actions (push, release, deploy, ENV)
+- a merge conflict that requires judgment (not mechanical resolution)
+- repeated test/lint failures you cannot resolve
+
+### Handoff procedure
 
 From board home:
 
@@ -227,27 +176,42 @@ kanban-md handoff <ID> --claim <agent> \
   --timestamp --release
 ```
 
-In your handoff note, include:
+Include exact questions (prefer A/B), what you tried, and the minimal
+next step after the user responds. Then pick the next task — do not idle.
 
-- The exact question(s) for the user (prefer A/B options)
-- What you already tried and what happened
-- The minimal next step after the user responds
+### Resume a parked task
 
-Then pick the next task. Do not idle.
-
-## Resuming a parked task
-
-When the user answers and you need to continue, re-claim and move back to `in-progress`:
-
-From board home:
+When the user responds and you can continue:
 
 ```bash
-kanban-md edit <ID> --claim <agent>
-kanban-md edit <ID> --unblock --claim <agent>   # if it was blocked
-kanban-md move <ID> in-progress --claim <agent>
+kanban-md edit <ID> --claim <agent>                  # re-claim
+kanban-md edit <ID> --unblock --claim <agent>        # unblock (if blocked)
+kanban-md move <ID> in-progress --claim <agent>      # move back
 ```
 
-## Status meanings (keep the board honest)
+## Reference
+
+### Multi-Agent Rules
+
+**This board is shared.** Multiple agents and humans may work on it
+simultaneously. The claim mechanic is the coordination primitive — it
+prevents two agents from working on the same task.
+
+- Claim before you change anything.
+- One active task per agent. Keep at most one in `in-progress`.
+- If a task is claimed by someone else, pick something else.
+- Only release claims you own (or when the user asks).
+- Always leave a handoff before parking a task.
+- Refresh claims to avoid timeout: `kanban-md edit <ID> --claim <agent>`.
+
+### Board Home Rule
+
+- Always run `kanban-md` from board home (the canonical repo directory).
+- Always do code changes in a task worktree. Never edit code in board home.
+- Do not run multiple mutating kanban-md commands in parallel.
+- If unsure about the shared board, run `kanban-md board --compact` to confirm.
+
+### Status Meanings
 
 | Status | Meaning |
 |---|---|
@@ -255,10 +219,10 @@ kanban-md move <ID> in-progress --claim <agent>
 | `review` | Waiting state: ready to merge, or waiting on user/decision/unblock |
 | `done` | Merged to main (and checks pass) |
 
-## When there is nothing to pick
+### When Nothing to Pick
 
 If `pick` returns "no unblocked, unclaimed tasks found":
 
 - Check blocked work: `kanban-md list --compact --blocked`
 - Check waiting work: `kanban-md list --compact --status review`
-- If everything is waiting on the user, ask targeted questions and stop (don't thrash the board).
+- If everything is waiting on the user, ask targeted questions and stop — do not thrash the board.

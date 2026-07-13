@@ -18,6 +18,9 @@ Manage kanban boards stored as Markdown files with YAML frontmatter.
 Each task is a `.md` file in `kanban/tasks/`. The CLI is `kanban-md`
 (alias `kbmd` if installed via Homebrew).
 
+Be **token-frugal**: `--compact` for scanning lists; default format for
+reading task details; `--json` only when piping to another tool.
+
 ## Current Board State
 
 !`kanban-md board 2>/dev/null || echo 'No board found — run: kanban-md init --name PROJECT_NAME'`
@@ -229,12 +232,16 @@ All commands accept: `--json`, `--table`, `--compact` (alias `--oneline`), `--di
 4. `kanban-md metrics --compact` — throughput and aging
 5. Summarize: completed, active, blocked, aging items
 
+Done when you have a board overview, current in-flight list, blocked list, and metrics summary.
+
 ### Triage New Work
 
 1. `kanban-md list --compact --status backlog --sort priority -r` — review backlog
 2. For items to promote: `kanban-md move ID todo`
 3. For new items: `kanban-md create "TITLE" --priority P --tags T`
 4. For stale items: `kanban-md delete ID --yes`
+
+Done when backlog is reviewed and every item is promoted, created, or deleted.
 
 ### Sprint Planning
 
@@ -244,15 +251,21 @@ All commands accept: `--json`, `--table`, `--compact` (alias `--oneline`), `--di
 4. Assign: `kanban-md edit ID --assignee NAME`
 5. Set deadlines: `kanban-md edit ID --due YYYY-MM-DD`
 
+Done when all promoted items have an assignee and due date.
+
 ### Complete a Task
 
 1. `kanban-md move ID done` — marks complete, sets Completed timestamp
-2. `kanban-md show ID --json` — verify status and timestamps
+2. `kanban-md show ID` — verify status and timestamps
+
+Done when the task appears in `done` on the board.
 
 ### Track a Bug
 
 1. `kanban-md create "Fix: DESCRIPTION" --priority high --tags bug`
 2. `kanban-md edit ID --body "Steps to reproduce: ..."`
+
+Done when the bug task is in the backlog with reproduction steps.
 
 ### Track a Dependency Chain
 
@@ -261,68 +274,49 @@ All commands accept: `--json`, `--table`, `--compact` (alias `--oneline`), `--di
 3. Or add dependency: `kanban-md create "Task B" --depends-on TASK_A_ID`
 4. List unresolved: `kanban-md list --compact --blocked`
 
-## Agent Cheatsheet
+Done when parent and child tasks exist and dependencies are visible in the blocked list.
 
-Quick-reference for the agent task lifecycle. These are combination commands — multiple flags
-in one call to minimize round-trips. Replace `<agent>` with your session's `agent-name` output.
+## Agent Task Lifecycle
+
+Combination commands that minimize round-trips. Replace `<agent>` with your `agent-name`.
 
 ### Session start
 
 ```bash
-kanban-md agent-name                             # generate a unique claim name; remember it
-kanban-md board --compact                        # orient: what's active, blocked, overdue
+kanban-md agent-name               # generate a unique claim name; remember it
+kanban-md board --compact          # orient: what's active, blocked, overdue
 ```
 
-### Claim next task (atomic pick + move)
+### Pick and claim
 
 ```bash
-# Pick highest-priority unclaimed task from todo and move it to in-progress in one step
 kanban-md pick --claim <agent> --status todo --move in-progress
-
-# If todo is empty, pick from backlog
-kanban-md pick --claim <agent> --status backlog --move in-progress
-
-# Read the full task after picking
 kanban-md show <ID>
 ```
 
-### Create and claim in one shot
+If `todo` is empty:
+```bash
+kanban-md pick --claim <agent> --status backlog --move in-progress
+```
+
+### Create and claim
 
 ```bash
-# Create a task and immediately claim it
 kanban-md create "TITLE" --priority high --tags bug --claim <agent>
-
-# Add a body separately (or use --body inline if short)
-kanban-md edit <ID> --body "Steps to reproduce: ..."
+kanban-md edit <ID> --body "Full description..."
 ```
 
 ### Progress note (renews claim, appends without overwriting)
 
 ```bash
-# Leave a timestamped note while keeping your claim active
-kanban-md edit <ID> -a "Implemented X, running tests." -t --claim <agent>
+kanban-md edit <ID> -a "Done X, running tests." -t --claim <agent>
 ```
 
-### Finish task (release claim + mark done)
+### Handoff / park
 
 ```bash
-# Run from board home, after merging
-kanban-md edit <ID> --release
-kanban-md move <ID> done
-```
-
-### Park / handoff (moves to review, appends note, releases claim)
-
-```bash
-# Waiting on user decision or external action
 kanban-md handoff <ID> --claim <agent> \
   --note "Ready to merge: branch task/<ID>-…; waiting for: ..." \
-  -t --release
-
-# Blocked on something specific
-kanban-md handoff <ID> --claim <agent> \
-  --block "Reason for block" \
-  --note "What's needed to unblock and next step." \
   -t --release
 ```
 
@@ -330,34 +324,26 @@ kanban-md handoff <ID> --claim <agent> \
 
 ```bash
 kanban-md edit <ID> --claim <agent>                  # re-claim
-kanban-md edit <ID> --unblock --claim <agent>        # unblock (if it was blocked)
-kanban-md move <ID> in-progress --claim <agent>      # move back to in-progress
+kanban-md edit <ID> --unblock --claim <agent>        # unblock (if blocked)
+kanban-md move <ID> in-progress --claim <agent>      # move back
 ```
 
-### Bulk operations (comma-separated IDs)
+### Finish
 
 ```bash
-# Tag multiple tasks at once
-kanban-md edit <ID1>,<ID2>,<ID3> --add-tag layer-3
-
-# Move multiple tasks
-kanban-md move <ID1>,<ID2> todo
-
-# List with combined filters
-kanban-md list --compact --status backlog --priority high,critical --sort priority -r
-kanban-md list --compact --not-blocked --status todo   # tasks ready to start
-kanban-md list --compact --status in-progress,review   # all active/parked work
+kanban-md edit <ID> --release
+kanban-md move <ID> done
 ```
 
-## Pitfalls
+## Common Mistakes
 
-- **DO** use `--compact` for listing, board, metrics, and log commands — it is the most token-efficient format.
-- **DO** use `kanban-md show ID` (default format) to read task details — it is readable and includes the full body.
-- **DO** pass `--yes` on delete. Without it, the command hangs waiting for stdin.
-- **DO** use `pick --claim <agent> --status todo --move in-progress` rather than list → edit → move — it's atomic and prevents claim races.
-- **DO** use `-a` / `--append-body` with `--claim <agent>` when adding progress notes — this renews the claim and appends without overwriting the body.
-- **DO NOT** use `--json` unless you are piping output to another tool or parsing fields programmatically. Default and `--compact` formats are sufficient for reading.
-- **DO NOT** hardcode status or priority values. Read them from `kanban-md board --compact`.
-- **DO NOT** use `--next` or `--prev` without checking current status. They fail at boundary statuses.
-- **DO NOT** pass both `--status` and `--next`/`--prev` to move. Use one or the other.
-- **DO** quote task titles with special characters: `kanban-md create "Fix: the 'login' bug"`.
+- Use `--compact` for listing, board, metrics, and log — it is the most token-efficient format.
+- Use `kanban-md show ID` (default format) to read task details with the full body.
+- Pass `--yes` on delete or the command hangs waiting for stdin.
+- Use `pick --claim <agent> --status todo --move in-progress` instead of list → edit → move — it is atomic and prevents claim races.
+- Use `-a` / `--append-body` with `--claim <agent>` for progress notes — it appends without overwriting and renews the claim.
+- Use default or `--compact` format for human reading. Reserve `--json` for programmatic parsing.
+- Read statuses and priorities from `kanban-md board --compact` — they are board-specific.
+- Check the current status before calling `--next` or `--prev` — they fail at boundary statuses.
+- Pass only one of `--status`, `--next`, or `--prev` to `move`.
+- Quote task titles with special characters: `kanban-md create "Fix: the 'login' bug"`.
