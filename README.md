@@ -11,6 +11,12 @@
 
 An agents-first file-based Kanban. Built for multi-agent workflows to allow AI agents work in parallel without clashing. Ultra-fast single binary CLI. Agent skills included. Lean and future-proof: no database, no server, no SaaS — just files.
 
+> **Fork notice:** This project was forked from [Sergey Antopolskiy](https://github.com/antopolskiy)'s
+> upstream `kanban-md` and extended with multi-agent coordination, bundled skills,
+> import/deps commands, and the TUI. See [CONTRIBUTORS.md](CONTRIBUTORS.md) for all
+> contributors. Upstream at [antopolskiy/kanban-md](https://github.com/antopolskiy/kanban-md)
+> continues independently.
+
 ![Demo](assets/demo.gif)
 
 ## How to use it
