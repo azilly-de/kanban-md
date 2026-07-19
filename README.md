@@ -216,7 +216,7 @@ next_id: 4
 Create a new kanban board.
 
 ```bash
-kanban-md init [--name NAME] [--statuses s1,s2,s3] [--wip-limit status:N]
+kanban-md init [--name NAME] [--statuses s1,s2,s3] [--wip-limit status:N] [--gitignore auto|yes|no]
 ```
 
 | Flag | Description |
@@ -224,11 +224,9 @@ kanban-md init [--name NAME] [--statuses s1,s2,s3] [--wip-limit status:N]
 | `--name` | Board name (defaults to parent directory name) |
 | `--statuses` | Comma-separated status list (default: backlog,todo,in-progress,review,done,archived) |
 | `--wip-limit` | WIP limit per status (format: `status:N`, repeatable) |
+| `--gitignore` | Add `kanban/` to `.gitignore`: `auto` (default, add only if in a git repo), `yes` (always add), `no` (skip) |
 
-After creating a board, kanban-md prompts to add the board directory (for example, `kanban/`) to `.gitignore`:
-
-- If `.gitignore` exists in the board directory parent, the entry is appended.
-- If `.gitignore` does not exist, it is created with the board directory entry.
+With `--gitignore auto` (default), the board directory is added to `.gitignore` only when the parent directory is inside a git repository. Use `--gitignore yes` to force-add the entry, or `--gitignore no` to skip entirely — useful for CI/scripted initialization.
 
 ### `create`
 
@@ -572,7 +570,7 @@ When using `--write-to`, the context block is wrapped in HTML comment markers (`
 ## Interactive TUI
 
 `kanban-md tui` opens a full interactive terminal board with keyboard navigation. It auto-refreshes when task files change on disk.
-If no board exists in the current directory, `kanban-md tui` can initialize one and then offers to add that board directory to `.gitignore`.
+If no board exists in the current directory, `kanban-md tui` can initialize one (using the same `--gitignore auto` logic as `init`).
 
 ```bash
 kanban-md tui             # launch from any directory with a kanban/ board

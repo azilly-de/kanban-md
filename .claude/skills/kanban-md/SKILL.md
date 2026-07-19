@@ -285,11 +285,13 @@ View or modify board configuration. Writable keys: `board.name`,
 ### init
 
 ```bash
-kanban-md init --name "NAME" [--statuses S1,S2,...] [--wip-limit status:N]
+kanban-md init --name "NAME" [--statuses S1,S2,...] [--wip-limit status:N] [--gitignore auto|yes|no]
 ```
 
 `--statuses` sets custom status columns. `--wip-limit` sets WIP limits
-per status (repeatable, format: `status:N`). Auto-offers `.gitignore` entry.
+per status (repeatable, format: `status:N`). `--gitignore` controls whether
+`kanban/` is added to `.gitignore`: `auto` (default, add only if in a git
+repo), `yes` (always add), `no` (skip).
 
 ### tui
 
