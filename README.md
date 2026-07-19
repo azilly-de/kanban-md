@@ -739,12 +739,13 @@ kanban-md completion powershell | Out-String | Invoke-Expression
 
 kanban-md ships with installable skills that teach AI agents how to use the board. Skills are auto-triggered prompt files that give agents command references, decision trees, and workflows — so they manage tasks correctly without you writing custom instructions.
 
-Two skills are included:
+Three skills are included:
 
 | Skill | Description |
 |-------|-------------|
 | **kanban-md** | Command reference, decision trees, and workflows for managing tasks via CLI. Auto-triggered when an agent encounters task-related work. |
 | **kanban-based-development** | Full autonomous development workflow — multi-agent claim semantics, git worktrees for isolation, and a strict status lifecycle (in-progress → review → done). |
+| **to-kanban-ticket** | Break plans and specs into tracer-bullet tickets with dependency wiring (*inspired by [Matt Pocock's `to-ticket` skill](https://github.com/mattpocock/to-ticket)*). |
 
 ```bash
 # Install skills for all detected agents (Claude Code, Codex, Cursor, OpenClaw)
@@ -769,7 +770,7 @@ Skill flag reference:
 | Subcommand | Flag | Description |
 |------------|------|-------------|
 | `install` | `--agent` | Agent(s) to install for (claude, codex, cursor, openclaw, custom) |
-| `install` | `--skill` | Skill(s) to install (kanban-md, kanban-based-development) |
+| `install` | `--skill` | Skill(s) to install (kanban-md, kanban-based-development, to-kanban-ticket) |
 | `install` | `--global` | Install to user-level (global) skill directory |
 | `install` | `--force` | Overwrite existing skills without version check |
 | `install` | `--output` | Custom output path (use with `--agent custom`) |

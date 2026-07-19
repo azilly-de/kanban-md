@@ -24,6 +24,10 @@ var AvailableSkills = []Info{
 		Name:        "kanban-based-development",
 		Description: "Multi-agent parallel development workflow with claims and worktrees",
 	},
+	{
+		Name:        "to-kanban-ticket",
+		Description: "Break plans into tracer-bullet tickets with dependency wiring",
+	},
 }
 
 // ReadEmbeddedSkill reads the SKILL.md content for the named skill.

@@ -9,14 +9,17 @@ import (
 
 func TestAvailableSkills(t *testing.T) {
 	names := Names()
-	if len(names) != 2 {
-		t.Fatalf("Names() = %v, want 2 entries", names)
+	if len(names) != 3 {
+		t.Fatalf("Names() = %v, want 3 entries", names)
 	}
 	if names[0] != "kanban-md" {
 		t.Errorf("Names()[0] = %q, want %q", names[0], "kanban-md")
 	}
 	if names[1] != "kanban-based-development" {
 		t.Errorf("Names()[1] = %q, want %q", names[1], "kanban-based-development")
+	}
+	if names[2] != "to-kanban-ticket" {
+		t.Errorf("Names()[2] = %q, want %q", names[2], "to-kanban-ticket")
 	}
 }
 
@@ -237,8 +240,8 @@ func TestInstallBothSkills(t *testing.T) {
 	}
 
 	found := FindInstalledSkills(tmp)
-	if len(found) != 2 {
-		t.Errorf("FindInstalledSkills found %d, want 2", len(found))
+	if len(found) != 3 {
+		t.Errorf("FindInstalledSkills found %d, want 3", len(found))
 	}
 }
 
