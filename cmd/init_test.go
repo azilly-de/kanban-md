@@ -56,6 +56,7 @@ func newInitCmd() *cobra.Command {
 	cmd.Flags().String("name", "", "")
 	cmd.Flags().StringSlice("statuses", nil, "")
 	cmd.Flags().StringSlice("wip-limit", nil, "")
+	cmd.Flags().String("gitignore", "auto", "")
 	return cmd
 }
 
@@ -235,17 +236,6 @@ func TestRunInit_AppendsToExistingGitignore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = w.Write([]byte("\n"))
-	_ = w.Close()
-
-	oldStdin := os.Stdin
-	os.Stdin = r
-	t.Cleanup(func() { os.Stdin = oldStdin })
-
 	oldFlagDir := flagDir
 	flagDir = kanbanDir
 	t.Cleanup(func() { flagDir = oldFlagDir })
@@ -254,7 +244,8 @@ func TestRunInit_AppendsToExistingGitignore(t *testing.T) {
 	rOut, wOut := captureStdout(t)
 
 	cmd := newInitCmd()
-	err = runInit(cmd, nil)
+	_ = cmd.Flags().Set("gitignore", "yes")
+	err := runInit(cmd, nil)
 	_ = drainPipe(t, rOut, wOut)
 
 	if err != nil {
@@ -278,17 +269,6 @@ func TestRunInit_SkipsGitignoreIfNo(t *testing.T) {
 	dir := t.TempDir()
 	kanbanDir := filepath.Join(dir, "kanban")
 
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = w.Write([]byte("n\n"))
-	_ = w.Close()
-
-	oldStdin := os.Stdin
-	os.Stdin = r
-	t.Cleanup(func() { os.Stdin = oldStdin })
-
 	oldFlagDir := flagDir
 	flagDir = kanbanDir
 	t.Cleanup(func() { flagDir = oldFlagDir })
@@ -297,7 +277,8 @@ func TestRunInit_SkipsGitignoreIfNo(t *testing.T) {
 	rOut, wOut := captureStdout(t)
 
 	cmd := newInitCmd()
-	err = runInit(cmd, nil)
+	_ = cmd.Flags().Set("gitignore", "no")
+	err := runInit(cmd, nil)
 	_ = drainPipe(t, rOut, wOut)
 
 	if err != nil {
@@ -305,6 +286,6 @@ func TestRunInit_SkipsGitignoreIfNo(t *testing.T) {
 	}
 
 	if _, statErr := os.Stat(filepath.Join(dir, ".gitignore")); statErr == nil {
-		t.Fatal("expected no .gitignore update when user declines")
+		t.Fatal("expected no .gitignore update with --gitignore no")
 	}
 }

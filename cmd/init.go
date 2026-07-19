@@ -25,6 +25,7 @@ func init() {
 	initCmd.Flags().String("name", "", "board name (defaults to current directory name)")
 	initCmd.Flags().StringSlice("statuses", nil, "comma-separated list of statuses")
 	initCmd.Flags().StringSlice("wip-limit", nil, "WIP limit per status (format: status:N, repeatable)")
+	initCmd.Flags().String("gitignore", "auto", "add kanban/ to .gitignore (auto, yes, no)")
 	rootCmd.AddCommand(initCmd)
 }
 
@@ -109,7 +110,8 @@ func runInit(cmd *cobra.Command, _ []string) error {
 	output.Messagef(os.Stdout, "  Columns: %s", strings.Join(cfg.StatusNames(), ", "))
 	output.Messagef(os.Stdout, "  Hint:    Install agent skills with: kanban-md skill install")
 
-	if err := offerAddKanbanToGitignore(absDir); err != nil {
+	gitignorePolicy, _ := cmd.Flags().GetString("gitignore")
+	if err := ensureGitignoreForBoard(absDir, gitignorePolicy); err != nil {
 		return fmt.Errorf("updating .gitignore: %w", err)
 	}
 

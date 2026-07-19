@@ -116,6 +116,11 @@ func TestOfferInitTUI_AddsKanbanToGitignore(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 
+	// Set up a git repo so auto-detect adds the .gitignore entry.
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

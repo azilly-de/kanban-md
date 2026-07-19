@@ -1,43 +1,53 @@
 package cmd
 
 import (
-	"bufio"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 const (
-	gitignoreFileMode       = 0o600
-	gitignoreAffirmativeY   = "y"
-	gitignoreAffirmativeYes = "yes"
+	gitignoreFileMode = 0o600
 )
 
-func offerAddKanbanToGitignore(kanbanDir string) error {
-	gitignorePath, entry, err := gitignorePromptData(kanbanDir)
+func isInsideGitRepo(dir string) bool {
+	dir = filepath.Dir(dir)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+func ensureGitignoreForBoard(kanbanDir string, policy string) error {
+	switch policy {
+	case "no":
+		return nil
+	case "yes":
+		// proceed
+	case "auto":
+		if !isInsideGitRepo(kanbanDir) {
+			return nil
+		}
+	default:
+		return fmt.Errorf("invalid --gitignore value %q (use: auto, yes, no)", policy)
+	}
+
+	gitignorePath, entry, err := gitignoreTarget(kanbanDir)
 	if err != nil {
 		return err
-	}
-
-	fmt.Fprintf(os.Stderr, "Add %q to .gitignore? [Y/n] ", entry)
-	reader := bufio.NewReader(os.Stdin)
-	answer, err := reader.ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("reading input: %w", err)
-	}
-	answer = strings.TrimSpace(strings.ToLower(answer))
-
-	if answer != "" && answer != gitignoreAffirmativeY && answer != gitignoreAffirmativeYes {
-		return nil
 	}
 
 	return ensureGitignoreEntry(gitignorePath, entry)
 }
 
-func gitignorePromptData(kanbanDir string) (string, string, error) {
+func gitignoreTarget(kanbanDir string) (string, string, error) {
 	absDir, err := filepath.Abs(kanbanDir)
 	if err != nil {
 		return "", "", fmt.Errorf("resolving path: %w", err)
