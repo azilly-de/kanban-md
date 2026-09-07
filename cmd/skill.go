@@ -53,7 +53,7 @@ var skillShowCmd = &cobra.Command{
 
 func init() {
 	skillInstallCmd.Flags().StringSlice("agent", nil, "agent(s) to install for (claude, codex, cursor, openclaw)")
-	skillInstallCmd.Flags().StringSlice("skill", nil, "skill(s) to install (kanban-md, kanban-based-development)")
+	skillInstallCmd.Flags().StringSlice("skill", nil, "skill(s) to install (kanban-md, kanban-based-development, to-kanban-ticket)")
 	skillInstallCmd.Flags().Bool("global", false, "install to user-level (global) skill directory")
 	skillInstallCmd.Flags().Bool("force", false, "overwrite existing skills without checking version")
 	skillInstallCmd.Flags().String("path", "", "install skills to a specific directory (skips agent selection)")
@@ -64,7 +64,7 @@ func init() {
 	skillCheckCmd.Flags().StringSlice("agent", nil, "agent(s) to check")
 	skillCheckCmd.Flags().Bool("global", false, "check user-level (global) skills")
 
-	skillShowCmd.Flags().String("skill", "", "skill to show (kanban-md or kanban-based-development)")
+	skillShowCmd.Flags().String("skill", "", "skill to show (kanban-md, kanban-based-development, to-kanban-ticket)")
 
 	skillCmd.AddCommand(skillInstallCmd)
 	skillCmd.AddCommand(skillUpdateCmd)

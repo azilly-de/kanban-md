@@ -14,7 +14,6 @@ allowed-tools:
   - Bash(golangci-lint *)
   - Bash(awk *)
 ---
-<!-- kanban-md-skill-version: 0.31.0 -->
 
 # Kanban-Based Development
 

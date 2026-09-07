@@ -391,9 +391,14 @@ Bulk-creates tasks from a JSON or YAML spec file.
 kanban-md import tasks.json
 kanban-md import tasks.yaml
 kanban-md import - < tasks.json
+kanban-md import tasks.json --dry-run   # parse and validate without creating
 ```
 
 The input supports ref-based dependency wiring (tasks reference each other by name, resolved to IDs) and optional parent task creation.
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` | Parse and validate the spec without creating tasks |
 
 ### `handoff`
 
@@ -508,7 +513,7 @@ kanban-md metrics --parent 42   # metrics scoped to one parent's children
 
 ### `log`
 
-Show the activity log of board mutations (create, move, edit, delete, block, unblock).
+Show the activity log of board mutations (create, move, edit, delete, block, unblock, claim, release, priority).
 
 ```bash
 kanban-md log [FLAGS]
@@ -518,7 +523,7 @@ kanban-md log [FLAGS]
 |------|---------|-------------|
 | `--since` | | Show entries after this date (YYYY-MM-DD) |
 | `--limit` | 0 | Maximum number of entries (most recent) |
-| `--action` | | Filter by action type (create, move, edit, delete, block, unblock) |
+| `--action` | | Filter by action type (create, move, edit, delete, block, unblock, claim, release, priority) |
 | `--task` | | Filter by task ID |
 
 ### `config`
@@ -751,9 +756,9 @@ Three skills are included:
 # Install skills for all detected agents (Claude Code, Codex, Cursor, OpenClaw)
 kanban-md skill install
 
-# Install for a specific agent or to a custom path
+# Install for a specific agent or to a custom directory
 kanban-md skill install --agent claude
-kanban-md skill install --agent custom --output ./my-skill.md
+kanban-md skill install --path ./my-skills
 
 # Check if installed skills are up to date
 kanban-md skill check
@@ -769,16 +774,16 @@ Skill flag reference:
 
 | Subcommand | Flag | Description |
 |------------|------|-------------|
-| `install` | `--agent` | Agent(s) to install for (claude, codex, cursor, openclaw, custom) |
+| `install` | `--agent` | Agent(s) to install for (claude, codex, cursor, openclaw) |
 | `install` | `--skill` | Skill(s) to install (kanban-md, kanban-based-development, to-kanban-ticket) |
 | `install` | `--global` | Install to user-level (global) skill directory |
 | `install` | `--force` | Overwrite existing skills without version check |
-| `install` | `--output` | Custom output path (use with `--agent custom`) |
+| `install` | `--path` | Install directly to this directory (skips agent selection) |
 | `update` | `--agent` | Agent(s) to update |
 | `update` | `--global` | Update user-level (global) skills |
 | `check` | `--agent` | Agent(s) to check |
 | `check` | `--global` | Check user-level (global) skills |
-| `show` | `--skill` | Skill to preview (kanban-md, kanban-based-development) |
+| `show` | `--skill` | Skill to preview (kanban-md, kanban-based-development, to-kanban-ticket) |
 
 Skills are versioned to match the CLI. When you upgrade kanban-md, `skill check` tells you if your installed skills are outdated, and `skill update` brings them in sync.
 

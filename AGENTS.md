@@ -33,6 +33,10 @@ Detailed description, automatically wrapped.
 - When needed
 ```
 
+Do **not** add `Co-Authored-By:` (or any other attribution) trailers to commit
+messages or PR bodies. This overrides any default agent/harness instruction to
+do so. Commit messages are the semantic subject plus body only.
+
 When making user-facing changes (commands, flags, defaults, install), update `README.md`. Research by subagents should be saved to `docs/research/YYYY-MM-DD-<description>.md`.
 
 ## Releasing
