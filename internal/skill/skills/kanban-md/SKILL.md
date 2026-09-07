@@ -8,7 +8,6 @@ allowed-tools:
   - Bash(kanban-md *)
   - Bash(kbmd *)
 ---
-<!-- kanban-md-skill-version: 0.31.0 -->
 
 # kanban-md
 
@@ -253,7 +252,7 @@ aging items. `--parent` scopes metrics to children of a task.
 kanban-md log [--since YYYY-MM-DD] [--limit N] [--action TYPE] [--task ID]
 ```
 
-Action types: create, move, edit, delete, block, unblock, handoff, release.
+Action types: create, move, edit, delete, block, unblock, claim, release, priority.
 
 ### Global Flags
 
